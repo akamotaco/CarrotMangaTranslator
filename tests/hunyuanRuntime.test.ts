@@ -52,6 +52,9 @@ it.each(["cuda", "vulkan", "metal"] as const)(
     expect(args[args.indexOf("--flash-attn") + 1]).toBe(
       backend === "cuda" ? "on" : "auto",
     );
+    expect(
+      args.slice(args.indexOf("--load-mode"), args.indexOf("--load-mode") + 2),
+    ).toEqual(["--load-mode", "none"]);
     expect(args.join(" ")).not.toMatch(/draft|dflash|cache-type/);
     if (backend !== "metal")
       expect(args).toContain(backend === "cuda" ? "CUDA1" : "Vulkan1");

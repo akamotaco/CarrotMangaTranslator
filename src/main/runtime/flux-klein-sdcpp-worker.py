@@ -35,6 +35,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--vae", required=True)
     parser.add_argument("--llm", required=True)
     parser.add_argument("--threads", type=int, default=max(1, (os.cpu_count() or 4) // 2))
+    parser.add_argument("--no-offload-to-cpu", action="store_true")
     return parser.parse_args()
 
 
@@ -72,7 +73,7 @@ def load_stable_diffusion(args: argparse.Namespace):
         diffusion_model_path=args.diffusion_model,
         llm_path=args.llm,
         vae_path=args.vae,
-        offload_params_to_cpu=True,
+        offload_params_to_cpu=not (args.backend == "rocm" and args.no_offload_to_cpu),
         diffusion_flash_attn=True,
         n_threads=args.threads,
         verbose=False,

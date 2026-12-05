@@ -90,7 +90,9 @@ export function resolveTranslationRuntimeState(
     isMetalLlamaRuntimeProfile(llamaRuntimeProfile) &&
     gemmaVramMode !== "full31b"
       ? { ...baseRuntimePreset, fitTargetMb: 4096 }
-      : baseRuntimePreset;
+      : llamaRuntimeProfile === "rocm"
+        ? { ...baseRuntimePreset, disableMmap: true }
+        : baseRuntimePreset;
   const runtimeGemma = resolveRuntimeGemmaSettings(
     settings.gemma,
     gemmaVramMode,

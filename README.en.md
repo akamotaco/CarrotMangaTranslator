@@ -39,22 +39,22 @@ The app also supports Codex and Claude chat, automatic source-language selection
 
 ### Jump to a task
 
-| What you want to do                               | Go to                                                                           |
-| ------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Install or change engines                         | [Installation](#install) · [AI, languages, hardware](#setup)                    |
-| Import chapters, archives, PDFs, or links         | [Library and import](#import)                                                   |
-| Choose pages, retranslate, recover failures       | [Translation](#translate)                                                       |
-| Navigate, select, compare with the original       | [Workspace](#workspace)                                                         |
-| Edit dialogue, size, wrapping, curves, or warp    | [Text and layout](#edit)                                                        |
-| Reuse fonts and formatting                        | [Fonts, presets, block library](#styles)                                        |
-| Clean leftovers, paint, restore the original      | [Removal and retouching](#erase)                                                |
-| Translate or generate sound effects               | [Sound effects](#sfx)                                                           |
-| Hide parts of images before sending               | [Image redaction](#redaction)                                                   |
-| Keep names, voices, and story context consistent  | [Terms, memory, research](#context)                                             |
-| Change names, sentences, or styles in bulk        | [Batch editing](#batch)                                                         |
-| Read dialogue or review in another app            | [Text view and review sheets](#review)                                          |
-| Export images/PSD, save automatically, share work | [Export](#export) · [Automatic saving](#autosave) · [Backup and sharing](#data) |
-| Find a command or fix a problem                   | [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting)                   |
+| What you want to do                               | Go to                                                                                                            |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Install or change engines                         | [Installation](#install) · [AI, languages, hardware](#setup) · [Strix Halo ROCm optimizations](#strix-halo-rocm) |
+| Import chapters, archives, PDFs, or links         | [Library and import](#import)                                                                                    |
+| Choose pages, retranslate, recover failures       | [Translation](#translate)                                                                                        |
+| Navigate, select, compare with the original       | [Workspace](#workspace)                                                                                          |
+| Edit dialogue, size, wrapping, curves, or warp    | [Text and layout](#edit)                                                                                         |
+| Reuse fonts and formatting                        | [Fonts, presets, block library](#styles)                                                                         |
+| Clean leftovers, paint, restore the original      | [Removal and retouching](#erase)                                                                                 |
+| Translate or generate sound effects               | [Sound effects](#sfx)                                                                                            |
+| Hide parts of images before sending               | [Image redaction](#redaction)                                                                                    |
+| Keep names, voices, and story context consistent  | [Terms, memory, research](#context)                                                                              |
+| Change names, sentences, or styles in bulk        | [Batch editing](#batch)                                                                                          |
+| Read dialogue or review in another app            | [Text view and review sheets](#review)                                                                           |
+| Export images/PSD, save automatically, share work | [Export](#export) · [Automatic saving](#autosave) · [Backup and sharing](#data)                                  |
+| Find a command or fix a problem                   | [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting)                                                    |
 
 <a id="install"></a>
 
@@ -85,13 +85,13 @@ Set the **interface language** in **Settings → General** and the **source/tran
 
 **The AI subtabs configure different jobs.** Changing the translation engine does not also change every OCR, removal, Codex image, and research setting.
 
-| AI subtab        | Controls                                                                                                                                       |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Translation**  | Languages, Gemma/Codex/API, generation limits                                                                                                  |
-| **OCR**          | HayaiOCR/PaddleOCR and supported devices. Compare on the same page if detection or reading is poor.                                            |
-| **Image**        | **Qwen Image 2.1 / FLUX Klein / LaMa / AOT** removal, supported backends, separate **Codex image model and reasoning effort**, image redaction |
-| **Web research** | Accounts/keys, search-result analysis model, usage limits                                                                                      |
-| **Hardware**     | App graphics GPU, local AI compute GPU, detected-device recommendations. Restart after saving a graphics GPU change.                           |
+| AI subtab        | Controls                                                                                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Translation**  | Languages, Gemma/Codex/API, generation limits                                                                                                                                                                  |
+| **OCR**          | HayaiOCR/PaddleOCR and supported devices. Compare on the same page if detection or reading is poor.                                                                                                            |
+| **Image**        | **Qwen Image 2.1 (Standard / Turbo) / FLUX Klein / LaMa / AOT** removal, supported backends, model unload mode (immediate / on app exit), separate **Codex image model and reasoning effort**, image redaction |
+| **Web research** | Accounts/keys, search-result analysis model, usage limits                                                                                                                                                      |
+| **Hardware**     | App graphics GPU, local AI compute GPU, detected-device recommendations. Restart after saving a graphics GPU change.                                                                                           |
 
 <details>
 <summary>Advanced settings and more screenshots</summary>
@@ -103,6 +103,26 @@ Set the **interface language** in **Settings → General** and the **source/tran
 - Screens: [General](docs/images/readme-v2712/settings-general.png) · [OCR](docs/images/readme-v2712/settings-ocr.png) · [Image](docs/images/readme-v2712/settings-image.png) · [Research](docs/images/readme-v2712/settings-research.png) · [Hardware](docs/images/readme-v2712/settings-hardware.png) · [Check/Update](docs/images/readme-v2712/settings-test.png)
 
 </details>
+
+<a id="strix-halo-rocm"></a>
+
+## AMD Strix Halo (gfx1151) ROCm optimizations & tested environment
+
+> The AMD ROCm and high-VRAM optimizations in this fork were directly tested and verified on **Windows 11 x64 · AMD Ryzen AI Max+ 395 / Radeon 8060S Graphics (Strix Halo, `gfx1151`) · 128 GB unified memory (96 GB dedicated VRAM / 32 GB system RAM)**.
+
+| Area                                                   | What changed                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Qwen Image 2.1 Turbo (ROCm)**                        | Defaults to 8-step `qwen-image-2.1-turbo-Q8_0.gguf` (`prefix_cache=on`) on `gfx1151` with a **Standard / Turbo** selector in Settings. On GPUs with ≥ 20 GiB VRAM, enables `flash_attn=on`, disables `vae_tiling`, sets `n_threads=16`, and relaxes WMI polling (`200 ms` → `2000 ms`). Includes Windows ROCm Tensile `MAX_PATH` handling and >1 GiB DLL extraction support. |
+| **Inpainting model residency toggle**                  | Switch under **Settings → Image → Default text removal** to choose between unloading right after each job or keeping the inpainting model loaded until app exit (shared across Qwen, FLUX, and LaMa/AOT).                                                                                                                                                                    |
+| **Direct-to-VRAM loading (no RAM mmap / CPU offload)** | Loads large GPU models directly into VRAM: Qwen Image 2.1 (`params_backend: "*=ROCm0"`, `enable_mmap: false`, ≥ 20 GiB VRAM), local Gemma ROCm (`--load-mode none` by default), Hunyuan OCR GPU (`--load-mode none`), and FLUX Klein ROCm (`--no-offload-to-cpu`, ≥ 16 GiB VRAM).                                                                                            |
+| **HayaiOCR ROCm & shared GPU worker**                  | Adds `gfx1151` ROCm support, auto `batch_size=32` on ≥ 16 GiB VRAM GPUs, and a pooled warm GPU worker shared between OCR and C18 automatic font matching to eliminate duplicate cold starts.                                                                                                                                                                                 |
+| **KoharuLayout CPU threading**                         | Uses up to 16 physical CPU threads (tuned for Strix Halo's 16 cores; DirectML is avoided due to 34–36 GiB Windows RAM commit spikes on the 1920px graph).                                                                                                                                                                                                                    |
+| **Local text-only translation server**                 | Adds single-turn text translation transport for text-only OpenAI-compatible local servers such as `ja-ko-vn`.                                                                                                                                                                                                                                                                |
+
+- **Measured on Strix Halo (`gfx1151`):**
+  - **Qwen Image 2.1 Turbo Q8_0**: `320×320` cold `13.60s` → **`8.59s`** (-37%), `768×1024` warm `45.77s` → **`40.53s`** (-11.5%), `13.38 GiB` VRAM / `0 MiB` system RAM (compared to `352s` on 40-step Base at `608×1536`).
+  - **HayaiOCR ROCm (32 crops, warm)**: `batch_size=8` `0.632s` → `batch_size=32` **`0.379s`** (`1.67×`, 0 mismatches), plus ~`15–30s` duplicate cold-start eliminated per chapter via shared worker pooling.
+  - **KoharuLayout (`1920×1920` ONNX CPU)**: 8 threads `10.5–11.4s` → 16 threads **`8.7–9.1s`** (~20% faster).
 
 <a id="import"></a>
 

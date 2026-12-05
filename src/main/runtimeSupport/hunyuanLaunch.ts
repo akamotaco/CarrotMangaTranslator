@@ -54,7 +54,7 @@ export function hunyuanLaunchArgs(input: {
       "--no-op-offload",
     );
   } else {
-    args.push("-ngl", "99");
+    args.push("-ngl", "99", "--load-mode", "none");
     if (input.computeGpuIndex !== undefined && execution.backend !== "metal") {
       const prefix = execution.backend === "cuda" ? "CUDA" : "Vulkan";
       args.push("--device", `${prefix}${input.computeGpuIndex}`);

@@ -30,6 +30,7 @@ import {
   buildFluxPythonHuggingFaceEnv,
   ensureFluxPythonModelCache,
 } from "./pythonRuntimePackages";
+import { detectBestGpuInfo } from "../../gpuInfo";
 import type { FluxWorkerLaunchSpec } from "../fluxWorkerTypes";
 
 export async function buildFluxPythonLaunchSpec(options: {
@@ -64,6 +65,8 @@ async function buildRocmFluxPythonLaunchSpec(options: {
   workerPath: string;
 }): Promise<FluxWorkerLaunchSpec> {
   const models = await ensureRocmFluxModels(options);
+  const gpu = await detectBestGpuInfo().catch(() => null);
+  const keepWeightsOnGpu = (gpu?.memoryMb ?? 0) >= 16 * 1024;
   options.onProgress?.({
     progressText: "Flux stable-diffusion.cpp 런타임 준비 완료",
     detail: "ROCm · GGUF Q4_K_M",
@@ -88,6 +91,7 @@ async function buildRocmFluxPythonLaunchSpec(options: {
       models.vaePath,
       "--llm",
       models.llmPath,
+      ...(keepWeightsOnGpu ? ["--no-offload-to-cpu"] : []),
     ],
     env: buildFluxPythonHuggingFaceEnv(
       options.pythonRuntime.env,

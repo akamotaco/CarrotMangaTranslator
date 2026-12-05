@@ -398,6 +398,44 @@ describeWindows("app settings helpers: packaged runtime profiles", () => {
     );
   });
 
+  it("disables mmap by default for ROCm Gemma profiles to load weights directly into VRAM", () => {
+    const defaults = resolveDefaultAppSettings(
+      {},
+      {
+        name: "AMD Radeon(TM) 8060S Graphics",
+        memoryMb: 98304,
+        vendor: "amd",
+        rocmTarget: "gfx1151",
+        supportsRocm: true,
+        supportsVulkan: true,
+        rtxGeneration: null,
+        computeCapability: null,
+      },
+    );
+    const options = buildBaseTranslationOptions({
+      jobId: "job-rocm-direct-vram",
+      runDir: "C:/runs/job-rocm-direct-vram",
+      paths: {
+        dataRoot: "C:/app-data",
+        toolsDir: "C:/tools",
+        llamaServerPath: "C:/tools/llama-server.exe",
+        hfHomeDir: "C:/hf-home",
+        hfHubCacheDir: "C:/hf-home/hub",
+      },
+      settings: {
+        ...defaults,
+        modelProvider: "gemma",
+        gemma: {
+          ...defaults.gemma,
+          llamaRuntimeProfile: "rocm",
+        },
+      },
+      env: {},
+    });
+    expect(options.llamaRuntimeProfile).toBe("rocm");
+    expect(options.disableMmap).toBe(true);
+  });
+
   it("uses the full VRAM smoke preset with DFlash draft enabled", () => {
     const defaults = resolveDefaultAppSettings(
       {},
