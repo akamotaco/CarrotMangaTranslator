@@ -133,7 +133,9 @@ it("keeps Qwen weights on GPU for >=20 GiB boards and falls back to CPU offload 
   expect(highVram.context).toMatchObject({
     params_backend: "*=ROCm0",
     enable_mmap: false,
+    flash_attn_mode: "on",
   });
+  expect(highVram.generation["vae_tiling.enabled"]).toBe(false);
   expect("max_vram" in highVram.context).toBe(false);
 
   const lowVram = buildQwenNativeSettings({
@@ -149,7 +151,9 @@ it("keeps Qwen weights on GPU for >=20 GiB boards and falls back to CPU offload 
     params_backend: "*=cpu",
     max_vram: "3.5",
     enable_mmap: true,
+    flash_attn_mode: "off,diffusion=on",
   });
+  expect(lowVram.generation["vae_tiling.enabled"]).toBe(true);
 
   const strixTurbo = buildQwenNativeSettings({
     models,

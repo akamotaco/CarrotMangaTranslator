@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { QwenImageModelPaths } from "./qwenImageAssets";
 import { measuredPrintNegative } from "./qwenControlSampling";
@@ -51,8 +52,10 @@ function buildNativeContext(
           conditioning_cache_size: 16,
         }
       : {}),
-    flash_attn_mode: "off,diffusion=on",
-    n_threads: 8,
+    flash_attn_mode: keepWeightsOnGpu ? "on" : "off,diffusion=on",
+    n_threads: keepWeightsOnGpu
+      ? Math.min(16, Math.max(8, Math.floor(availableParallelism() / 2)))
+      : 8,
   };
 }
 
@@ -120,7 +123,7 @@ export function buildQwenNativeSettings(options: {
       height: size.height,
       seed: material ? 20 : 42,
       ...buildNativeSampling(material, turboGguf),
-      "vae_tiling.enabled": true,
+      "vae_tiling.enabled": !keepWeightsOnGpu,
       "vae_tiling.tile_size_w": 512,
       "vae_tiling.tile_size_h": 512,
     },

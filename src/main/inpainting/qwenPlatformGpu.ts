@@ -200,9 +200,10 @@ export async function prepareQwenPlatformGpu(
       stop: () => void,
     ): Promise<QwenGpuStatus> {
       const controller = new AbortController();
+      const pollIntervalMs = (totalMemoryMiB ?? 0) >= 20 * 1024 ? 2000 : 200;
       const observer = pollStatus(
         () => status(pid, controller.signal),
-        200,
+        pollIntervalMs,
         controller.signal,
       );
       try {
