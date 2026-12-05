@@ -7,6 +7,7 @@ import {
   resolveAmdRocmTargetFromArch,
 } from "../src/main/gpuInfo";
 import { buildAppleGpuInfo } from "../src/main/appleGpuInfo";
+import { supportsWindowsRocmOcrGpu } from "../src/main/settings/ocrRocmSupport";
 import {
   buildWindowsAmdGpuQueryCommand,
   parseWindowsAmdGpuLine,
@@ -319,6 +320,41 @@ describe("GPU info helpers", () => {
     expect(
       inferAmdRocmTargetFromName("AMD Ryzen AI Max+ 395 with Radeon 8060S"),
     ).toBe("gfx1151");
+    expect(inferAmdRocmTargetFromName("AMD Radeon(TM) 8060S Graphics")).toBe(
+      "gfx1151",
+    );
+    expect(
+      supportsWindowsRocmOcrGpu(
+        {
+          name: "AMD Radeon(TM) 8060S Graphics",
+          memoryMb: 4095,
+          rtxGeneration: null,
+          computeCapability: null,
+          vendor: "amd",
+          rocmArch: null,
+          rocmTarget: "gfx1151",
+          supportsRocm: true,
+          supportsVulkan: true,
+        },
+        "hayai",
+      ),
+    ).toBe(true);
+    expect(
+      supportsWindowsRocmOcrGpu(
+        {
+          name: "AMD Radeon(TM) 8060S Graphics",
+          memoryMb: 4095,
+          rtxGeneration: null,
+          computeCapability: null,
+          vendor: "amd",
+          rocmArch: null,
+          rocmTarget: "gfx1151",
+          supportsRocm: true,
+          supportsVulkan: true,
+        },
+        "paddle-legacy",
+      ),
+    ).toBe(false);
     expect(
       inferAmdRocmTargetFromName("AMD Ryzen AI 9 HX 370 with Radeon 890M"),
     ).toBe("gfx1150");

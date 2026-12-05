@@ -96,7 +96,7 @@ function normalizeGpuNameForRocmTarget(
 ): string | null {
   const normalized = String(name ?? "")
     .toLowerCase()
-    .replace(/[™®]/g, " ");
+    .replace(/[™®]|\((?:tm|r)\)/g, " ");
   return normalized.trim() ? normalized : null;
 }
 
