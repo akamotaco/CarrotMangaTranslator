@@ -41,7 +41,10 @@ import { compositeQwenArtwork } from "./qwenTextArtwork";
 import { restoreQwenDialogue, writeVerifiedQwenEdit } from "./qwenVerifiedEdit";
 
 type Launch = QwenSessionLaunch & {
-  platformGpu?: QwenSessionLaunch["platformGpu"] & { device: string };
+  platformGpu?: QwenSessionLaunch["platformGpu"] & {
+    device: string;
+    totalMemoryMiB?: number;
+  };
   models: QwenReferenceModels;
   control?: QwenControlLaunch;
   adapter?: { directory: string; name: string; strength: number };
@@ -62,6 +65,7 @@ export class QwenImageWorker {
         launch.models,
         launch.adapter,
         launch.platformGpu?.device,
+        launch.platformGpu?.totalMemoryMiB,
       );
   }
 

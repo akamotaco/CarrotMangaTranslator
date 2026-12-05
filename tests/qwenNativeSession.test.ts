@@ -3,6 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import { expect, it, vi } from "vitest";
+import {
+  buildQwenNativeSettings,
+  shouldKeepQwenWeightsOnGpu,
+} from "../src/main/inpainting/qwenNativeSettings";
 const { runNativeSession } =
   require("../src/main/runtime/qwen-native-session.cjs") as {
     runNativeSession(
@@ -94,4 +98,46 @@ it("reuses the native context and copies RGB and RGBA before freeing each result
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+it("keeps Qwen weights on GPU for >=20 GiB boards and falls back to CPU offload on pressure or smaller boards", () => {
+  const models = {
+    diffusion: "qwen.gguf",
+    text: "text.gguf",
+    vision: "mmproj.gguf",
+    vae: "vae.safetensors",
+  };
+  expect(shouldKeepQwenWeightsOnGpu("ROCm0", false, 96 * 1024)).toBe(true);
+  expect(shouldKeepQwenWeightsOnGpu("ROCm0", true, 96 * 1024)).toBe(false);
+  expect(shouldKeepQwenWeightsOnGpu("ROCm0", false, 12 * 1024)).toBe(false);
+
+  const highVram = buildQwenNativeSettings({
+    models,
+    imagePath: "in.png",
+    stencilPath: "mask.png",
+    size: { width: 256, height: 256 },
+    encoderDevice: "ROCm0",
+    device: "ROCm0",
+    keepWeightsOnGpu: true,
+  });
+  expect(highVram.context).toMatchObject({
+    params_backend: "*=ROCm0",
+    enable_mmap: false,
+  });
+  expect("max_vram" in highVram.context).toBe(false);
+
+  const lowVram = buildQwenNativeSettings({
+    models,
+    imagePath: "in.png",
+    stencilPath: "mask.png",
+    size: { width: 256, height: 256 },
+    encoderDevice: "ROCm0",
+    device: "ROCm0",
+    keepWeightsOnGpu: false,
+  });
+  expect(lowVram.context).toMatchObject({
+    params_backend: "*=cpu",
+    max_vram: "3.5",
+    enable_mmap: true,
+  });
 });

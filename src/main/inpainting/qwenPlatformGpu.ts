@@ -81,7 +81,10 @@ async function windowsGpuReader(
     `$board=@(Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUAdapterMemory -Property Name,${usage} | Where-Object { $_.Name -match $ids } | Select-Object Name,${usage})`,
     `$alloc=Get-CimInstance Win32_PerfRawData_GPUPerformanceCounters_GPUProcessMemory -Property Name,${usage}`,
   ];
-  return async (own: number, signal: AbortSignal): Promise<Reading[]> => {
+  const totalMemoryMiB = limits.size
+    ? Math.min(...limits.values())
+    : undefined;
+  const read = async (own: number, signal: AbortSignal): Promise<Reading[]> => {
     const command = [
       ...prefix,
       `$pids=@($alloc | ForEach-Object { if ($_.${usage} -gt 33554432 -and $_.Name -match ('^pid_(\\d+)_'+$ids) -and [int]$Matches[1] -ne ${own}) { [int]$Matches[1] } })`,
@@ -119,6 +122,7 @@ async function windowsGpuReader(
       throw new Error("Qwen GPU의 물리 메모리 카운터가 없습니다.");
     return samples;
   };
+  return { read, totalMemoryMiB };
 }
 
 async function metalGpuReading(
@@ -172,10 +176,11 @@ export async function prepareQwenPlatformGpu(
       : null;
   const intel = detected?.vendor === "intel" ? detected : null;
   const device = qwenNativeDevice(listing.stdout, backend, index, intel?.name);
-  const read =
-    backend === "metal"
-      ? metalGpuReading
-      : await windowsGpuReader(device, intel);
+  const windows =
+    backend === "metal" ? undefined : await windowsGpuReader(device, intel);
+  const read = windows ? windows.read : metalGpuReading;
+  const totalMemoryMiB =
+    backend === "metal" ? totalmem() / mib : windows?.totalMemoryMiB;
   const status = async (pid: number, watching: AbortSignal) => {
     const samples = await read(pid, watching);
     const board = samples.map((sample) =>
@@ -186,6 +191,7 @@ export async function prepareQwenPlatformGpu(
   };
   return {
     device: device.key,
+    totalMemoryMiB,
     wait: (active: AbortSignal, change?: (value: QwenGpuStatus) => void) =>
       waitForQwenGpu(() => status(0, active), active, change),
     async monitor(

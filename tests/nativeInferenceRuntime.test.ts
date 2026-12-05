@@ -25,7 +25,7 @@ vi.mock("../src/main/runtime/native-inference-manifest.json", () => ({
   default: {
     version: "test-native-v1",
     packages: new Proxy(
-      {},
+      { "qwen-rocm-device-gfx1151": true },
       {
         get: () => ({
           format: state.format,
@@ -294,6 +294,50 @@ describe("native runtime installation", () => {
       expect(await readFile(join(installed.directory, library), "utf8")).toBe(
         "verified native library",
       );
+    },
+  );
+
+  it.runIf(process.platform === "win32" && process.arch === "x64")(
+    "allows verified Qwen ROCm runtime entries larger than 1 GiB within the 4 GiB archive budget",
+    async () => {
+      const zipModule = require("../src/main/runtime/simple-page-zip-utils.cjs") as {
+        extractSelectedZipEntries: (
+          archive: string,
+          output: string,
+          select: (name: string, path: string) => boolean,
+          options?: { limits?: { maximumEntryBytes?: number } },
+        ) => Promise<void>;
+      };
+      const extractSpy = vi.spyOn(zipModule, "extractSelectedZipEntries");
+      try {
+        const qwenRocm = {
+          runtimeDir: root,
+          engine: "qwen-image" as const,
+          backend: "rocm" as const,
+          rocmTarget: "gfx1151",
+        };
+        const spec = nativeInferencePlan({
+          ...qwenRocm,
+          platform: "win32",
+          arch: "x64",
+        });
+        const zip = new AdmZip();
+        for (const name of [...spec.libraries, "sd-cli.exe"])
+          zip.addFile(name, Buffer.from("Qwen ROCm runtime fixture"));
+        zip.writeZip(archive);
+        const installed = await ensureNativeInferenceRuntime(qwenRocm);
+        expect(installed.executable).toBe(
+          join(installed.directory, "sd-cli.exe"),
+        );
+        expect(extractSpy).toHaveBeenCalled();
+        for (const call of extractSpy.mock.calls) {
+          expect(call[3]?.limits).toEqual({
+            maximumEntryBytes: 4 * 1024 * 1024 * 1024,
+          });
+        }
+      } finally {
+        extractSpy.mockRestore();
+      }
     },
   );
 });

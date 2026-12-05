@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { join } from "node:path";
 import * as runtimeModules from "../src/main/runtimeModuleLoader";
-import { QwenGpuBudget } from "../src/main/inpainting/qwenGpuBudget";
+import { QwenGpuBudget, qwenBoardStatus } from "../src/main/inpainting/qwenGpuBudget";
 
 const { execute, lookup } = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -142,5 +142,16 @@ describe("Qwen GPU ownership", () => {
     } finally {
       loader.mockRestore();
     }
+  });
+
+  it("uses actual free VRAM on >12 GiB GPUs while preserving the 1 GiB board reserve", () => {
+    // 96 GiB board with 15.4 GiB used by a sibling LLM still has >80 GiB free.
+    expect(qwenBoardStatus(96 * 1024, 15_800, 5000)).toBe("ready");
+    // Running worker with 32 GiB total usage on 96 GiB board stays ready.
+    expect(qwenBoardStatus(96 * 1024, 32 * 1024, 1024)).toBe("ready");
+    // Approaching total - 1 GiB - headroom still reports memory pressure.
+    expect(qwenBoardStatus(96 * 1024, 94 * 1024, 1024)).toBe("memory");
+    // 12 GiB board retains the exact 11 GiB ceiling behavior.
+    expect(qwenBoardStatus(12 * 1024, 10_500, 768)).toBe("memory");
   });
 });

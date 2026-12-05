@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { queryWindowsCudaLuid } from "../runtimeSupport/windowsDirectMlAdapter";
 
 const execute = promisify(execFile);
-const absoluteLimitMiB = 11 * 1024;
 const launchHeadroomMiB = 5000;
 const stopHeadroomMiB = 768;
 
@@ -219,7 +218,7 @@ export function qwenBoardStatus(
     throw new Error(
       "Qwen Image 2.1 실행에 필요한 GPU 메모리 사용량을 읽을 수 없습니다.",
     );
-  const ceiling = Math.min(absoluteLimitMiB, total - 1024);
+  const ceiling = total - 1024;
   if (ceiling <= launchHeadroomMiB)
     throw new Error(
       "선택한 GPU에는 Qwen Image 2.1을 실행할 메모리와 1GiB의 여유 공간이 부족합니다.",

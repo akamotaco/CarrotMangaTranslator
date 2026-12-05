@@ -1,6 +1,5 @@
 import { measuredGuide } from "./qwenGuideContinuity";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { nativeImage, type NativeImage, type Size } from "electron";
 import {
   couldContainGradedPrint,
@@ -18,16 +17,15 @@ import type { QwenControlCrop } from "./qwenControlCrop";
 import type { FluxWorkerRequest } from "./fluxWorkerTypes";
 import { nativePrintedStock } from "./qwenPrintedStock";
 import { restoreStoneTexture } from "./qwenStoneTexture";
-import { referenceInstructions } from "./qwenPrintedReference";
+import {
+  buildQwenNativeSettings,
+  shouldKeepQwenWeightsOnGpu,
+} from "./qwenNativeSettings";
 import {
   qwenCropCompositeWeights,
   qwenTextArtworkWeights,
 } from "./qwenTextArtwork";
-import {
-  measuredPrintNegative,
-  qwenSamplingSizes,
-  type QwenSamplingCrop,
-} from "./qwenControlSampling";
+import { qwenSamplingSizes, type QwenSamplingCrop } from "./qwenControlSampling";
 import { printMaskGrid } from "./qwenPrintedPigment";
 
 export type QwenReferenceModels = Omit<QwenImageModelPaths, "vision"> & {
@@ -68,6 +66,7 @@ export class QwenNativeReference extends QwenSubstrate {
     private readonly models: QwenReferenceModels,
     private readonly adapter?: Adapter,
     private readonly device?: string,
+    private readonly totalMemoryMiB?: number,
   ) {
     super(models.prior);
   }
@@ -118,16 +117,21 @@ export class QwenNativeReference extends QwenSubstrate {
       mask,
     );
     return async (output: string) => {
-      const settings = nativeSettings(
-        this.models,
-        this.adapter,
-        image,
-        mask,
-        target,
-        this.encodersOnCpu ? "cpu" : (this.device ?? "cpu"),
-        this.device,
+      const settings = buildQwenNativeSettings({
+        models: this.models,
+        adapter: this.adapter,
+        imagePath: image,
+        stencilPath: mask,
+        size: target,
+        encoderDevice: this.encodersOnCpu ? "cpu" : (this.device ?? "cpu"),
+        device: this.device,
         material,
-      );
+        keepWeightsOnGpu: shouldKeepQwenWeightsOnGpu(
+          this.device,
+          this.encodersOnCpu,
+          this.totalMemoryMiB,
+        ),
+      });
       const file = request.input + ".native.json";
       await writeFile(file, JSON.stringify({ ...settings, output }), {
         signal,
@@ -350,62 +354,6 @@ export async function prepareQwenSamplingInputs(
       image,
       inputs.source.resize({ ...size, quality: "best" }).toPNG(),
     );
-  return (output: string) =>
-    control.argumentsFor(crop, size, image, output, signal);
-}
-const instruction =
-  "Restore the first manga illustration. The lettering has been cleared from the area shown in white in the second image. Finish the underlying artwork using the visible ends of the original pen lines, shading, paper grain and screentone. Preserve the original framing, objects and empty paper. Keep the repaired illustration completely free of text or lettering.";
-function nativeSettings(
-  models: Omit<QwenImageModelPaths, "vision"> & { vision?: string },
-  adapter: { directory: string; name: string; strength: number } | undefined,
-  imagePath: string,
-  stencilPath: string,
-  size: { width: number; height: number },
-  encoderDevice: string,
-  device?: string,
-  material?: ReturnType<typeof nativePrintedStock>,
-) {
-  if (!models.vision) throw new Error("Qwen 이미지 참조 인코더가 없습니다.");
-  return {
-    context: {
-      diffusion_model_path: models.diffusion,
-      llm_path: models.text,
-      llm_vision_path: models.vision,
-      vae_path: models.vae,
-      backend: device
-        ? `clip=${encoderDevice},vae=${encoderDevice},diffusion=${device}`
-        : "clip=cpu,vae=cpu",
-      params_backend: "*=cpu",
-      max_vram: "3.5",
-      flash_attn_mode: "off,diffusion=on",
-      enable_mmap: true,
-      n_threads: 8,
-    },
-    generation: {
-      prompt: material ? referenceInstructions[material] : instruction,
-      negative_prompt:
-        (material === "drawnCloth" && measuredPrintNegative(material)) ||
-        "letters, Japanese writing, watermark, ghost strokes, residual text, altered pose, duplicated arms, extra fingers",
-      width: size.width,
-      height: size.height,
-      seed: material ? 20 : 42,
-      "sample.steps": material ? 28 : 40,
-      "sample.guidance.txt_cfg": material ? 2.5 : 3.1,
-      "sample.method": "euler",
-      ...(material === "drawnCloth" ? { "sample.scheduler": "simple" } : {}),
-      "vae_tiling.enabled": true,
-      "vae_tiling.tile_size_w": 512,
-      "vae_tiling.tile_size_h": 512,
-    },
-    references: [imagePath, stencilPath],
-    ...(adapter
-      ? {
-          lora: {
-            path: join(adapter.directory, adapter.name + ".safetensors"),
-            multiplier: adapter.strength,
-            is_high_noise: false,
-          },
-        }
-      : {}),
-  };
+    return (output: string) =>
+      control.argumentsFor(crop, size, image, output, signal);
 }

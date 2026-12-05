@@ -1,6 +1,14 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join, win32 } from "node:path";
+import { delimiter, dirname, join, resolve, win32 } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareNativeInferenceLaunch } from "../src/main/runtimeSupport/nativeInferenceLaunch";
 import windowsRuntimePaths from "./fixtures/windows-native-runtime-paths.json";
@@ -228,4 +236,57 @@ describe("native inference launch", () => {
     expect(result.executable).toBe(join(directory, "worker.exe"));
     expect(await readFile(result.executable, "utf8")).toBe("runner");
   });
+
+  it.runIf(process.platform === "win32")(
+    "maps long Windows ROCm Tensile library directories through a short junction",
+    async () => {
+      const longDir = join(
+        root,
+        "a".repeat(70),
+        "qwen-image-2.1-sdcpp-532d2c1-win32-x64-rocm-gfx1151",
+      );
+      const rocblasLib = join(
+        longDir,
+        "_rocm_sdk_libraries",
+        "bin",
+        "rocblas",
+        "library",
+      );
+      const hipblasltLib = join(
+        longDir,
+        "_rocm_sdk_libraries",
+        "bin",
+        "hipblaslt",
+        "library",
+      );
+      await mkdir(rocblasLib, { recursive: true });
+      await mkdir(hipblasltLib, { recursive: true });
+      mock.install.mockResolvedValue({
+        directory: longDir,
+        manifest: join(longDir, "qwen-image.json"),
+        pathDirectories: [longDir],
+      });
+      const result = await prepareNativeInferenceLaunch({
+        ...options(),
+        backend: "rocm",
+        computeGpuIndex: 1,
+      });
+      const rocblasEnv = result.env.ROCBLAS_TENSILE_LIBPATH;
+      const hipblasltEnv = result.env.HIPBLASLT_TENSILE_LIBPATH;
+      if (!rocblasEnv || !hipblasltEnv) {
+        throw new Error("Expected short Tensile library env paths");
+      }
+      try {
+        expect(rocblasEnv.length).toBeLessThan(120);
+        expect(resolve(await realpath(rocblasEnv)).toLowerCase()).toBe(
+          resolve(await realpath(rocblasLib)).toLowerCase(),
+        );
+        expect(resolve(await realpath(hipblasltEnv)).toLowerCase()).toBe(
+          resolve(await realpath(hipblasltLib)).toLowerCase(),
+        );
+      } finally {
+        await unlink(dirname(dirname(rocblasEnv))).catch(() => {});
+      }
+    },
+  );
 });

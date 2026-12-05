@@ -1,6 +1,16 @@
 import { execFile } from "node:child_process";
-import { chmod, copyFile } from "node:fs/promises";
-import { basename, delimiter, join } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  lstat,
+  realpath,
+  symlink,
+  unlink,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, delimiter, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { normalizeComputeGpuIndex } from "../../shared/gpuSettings";
 import { ensureNativeInferenceRuntime } from "./nativeInferenceRuntime";
@@ -39,6 +49,10 @@ export async function prepareNativeInferenceLaunch(
       await copyFile(sourceExecutable, executable);
     await chmod(executable, 0o755);
   }
+  const rocmEnv =
+    options.backend === "rocm"
+      ? await buildRocmEnvironment(runtime.directory)
+      : {};
   return {
     executable,
     manifest: runtime.manifest,
@@ -49,18 +63,67 @@ export async function prepareNativeInferenceLaunch(
       ]
         .filter(Boolean)
         .join(delimiter),
-      ...(options.backend === "rocm"
-        ? {
-            HIP_PATH: runtimeEnvironmentPath(
-              join(runtime.directory, "_rocm_sdk_core"),
-            ),
-            ROCM_PATH: runtimeEnvironmentPath(
-              join(runtime.directory, "_rocm_sdk_core"),
-            ),
-          }
-        : {}),
+      ...rocmEnv,
     },
   };
+}
+
+const WINDOWS_TENSILE_MAX_DIR_LENGTH = 140;
+
+async function buildRocmEnvironment(
+  runtimeDirectory: string,
+): Promise<NodeJS.ProcessEnv> {
+  const coreDir = runtimeEnvironmentPath(
+    join(runtimeDirectory, "_rocm_sdk_core"),
+  );
+  const env: NodeJS.ProcessEnv = { HIP_PATH: coreDir, ROCM_PATH: coreDir };
+  if (process.platform !== "win32") return env;
+  const libsBin = runtimeEnvironmentPath(
+    join(runtimeDirectory, "_rocm_sdk_libraries", "bin"),
+  );
+  const rocblasLib = join(libsBin, "rocblas", "library");
+  const hipblasltLib = join(libsBin, "hipblaslt", "library");
+  const hasRocblas = existsSync(rocblasLib);
+  const hasHipblaslt = existsSync(hipblasltLib);
+  if (
+    (!hasRocblas && !hasHipblaslt) ||
+    Math.max(rocblasLib.length, hipblasltLib.length) <=
+      WINDOWS_TENSILE_MAX_DIR_LENGTH
+  ) {
+    return env;
+  }
+  const shortBin = await ensureShortRocmLibrariesJunction(libsBin);
+  if (hasRocblas) env.ROCBLAS_TENSILE_LIBPATH = join(shortBin, "rocblas", "library");
+  if (hasHipblaslt)
+    env.HIPBLASLT_TENSILE_LIBPATH = join(shortBin, "hipblaslt", "library");
+  return env;
+}
+
+async function ensureShortRocmLibrariesJunction(
+  targetBinDir: string,
+): Promise<string> {
+  const normalizedTarget = resolve(await realpath(targetBinDir));
+  const digest = createHash("sha256")
+    .update(normalizedTarget.toLowerCase())
+    .digest("hex")
+    .slice(0, 8);
+  const linkPath = join(tmpdir(), `mgt-rocm-${digest}`);
+  try {
+    const existing = await lstat(linkPath);
+    if (existing.isSymbolicLink()) {
+      const current = resolve(await realpath(linkPath));
+      if (current.toLowerCase() === normalizedTarget.toLowerCase()) {
+        return linkPath;
+      }
+      await unlink(linkPath);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      await unlink(linkPath).catch(() => undefined);
+    }
+  }
+  await symlink(normalizedTarget, linkPath, "junction");
+  return linkPath;
 }
 
 function runtimeEnvironmentPath(path: string): string {

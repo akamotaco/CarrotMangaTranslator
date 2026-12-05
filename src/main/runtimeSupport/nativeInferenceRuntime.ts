@@ -48,8 +48,17 @@ type Extractor = (
   archive: string,
   output: string,
   select: (name: string, path: string) => boolean,
-  options: { abortSignal?: AbortSignal; preserveRelativePaths?: boolean },
+  options: {
+    abortSignal?: AbortSignal;
+    limits?: { maximumEntryBytes?: number };
+    preserveRelativePaths?: boolean;
+  },
 ) => Promise<void>;
+// Verified native packages (SHA-256 + exact bytes) can contain >1 GiB GPU DLLs
+// such as ROCm stable-diffusion.dll; keep the 4 GiB expanded archive cap.
+const VERIFIED_NATIVE_ARCHIVE_LIMITS = {
+  maximumEntryBytes: 4 * 1024 * 1024 * 1024,
+};
 const pending = new Map<string, Promise<void>>();
 
 export async function ensureNativeInferenceRuntime(options: Options): Promise<{
@@ -163,32 +172,7 @@ async function installRuntime(
         signal: options.signal,
         onProgress: options.onProgress,
       });
-      const functionName =
-        asset.format === "zip"
-          ? "extractSelectedZipEntries"
-          : "extractSelectedTarEntries";
-      const module = loadAppRuntimeModule(
-        asset.format === "zip" ? "zipExtractor" : "tarExtractor",
-      );
-      assertRuntimeFunctions(module, "native inference archive", [
-        functionName,
-      ]);
-      const extract = module[functionName] as Extractor;
-      await extract(
-        archive,
-        stage,
-        (name, entryPath) =>
-          asset.only
-            ? asset.only.includes(name)
-            : asset.id.startsWith("rocm-") || asset.id.startsWith("qwen-rocm-")
-              ? entryPath.startsWith("_rocm_sdk_core/") ||
-                entryPath.startsWith("_rocm_sdk_libraries/")
-              : /\.(dll|dylib)$/i.test(name),
-        {
-          abortSignal: options.signal,
-          preserveRelativePaths: asset.preservePaths,
-        },
-      );
+      await extractRuntimePackage(archive, stage, asset, options.signal);
     }
     for (const name of requiredFiles) {
       if (!(await lstat(join(stage, name))).isFile())
@@ -205,6 +189,42 @@ async function installRuntime(
     await rm(stage, { recursive: true, force: true });
     throw error;
   }
+}
+
+async function extractRuntimePackage(
+  archive: string,
+  stage: string,
+  asset: ReturnType<typeof nativeInferencePlan>["packages"][number],
+  signal?: AbortSignal,
+): Promise<void> {
+  const functionName =
+    asset.format === "zip"
+      ? "extractSelectedZipEntries"
+      : "extractSelectedTarEntries";
+  const module = loadAppRuntimeModule(
+    asset.format === "zip" ? "zipExtractor" : "tarExtractor",
+  );
+  assertRuntimeFunctions(module, "native inference archive", [functionName]);
+  const extract = module[functionName] as Extractor;
+  await extract(
+    archive,
+    stage,
+    (name, entryPath) =>
+      asset.only
+        ? asset.only.includes(name)
+        : asset.id.startsWith("rocm-") || asset.id.startsWith("qwen-rocm-")
+          ? entryPath.startsWith("_rocm_sdk_core/") ||
+            entryPath.startsWith("_rocm_sdk_libraries/")
+          : /\.(dll|dylib)$/i.test(name),
+    {
+      abortSignal: signal,
+      limits:
+        asset.sha256 && asset.bytes > 0
+          ? VERIFIED_NATIVE_ARCHIVE_LIMITS
+          : undefined,
+      preserveRelativePaths: asset.preservePaths,
+    },
+  );
 }
 
 function runtimePackageLabel(engine: Options["engine"], id: string) {

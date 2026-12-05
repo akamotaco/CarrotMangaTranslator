@@ -289,3 +289,31 @@ it("refuses a Vulkan device unrecognized by DXGI", async () => {
     prepareQwenPlatformGpu("sd-cli", {}, "vulkan", 0, signal),
   ).rejects.toThrow(/메모리/);
 });
+
+it("reports board VRAM capacity so high-VRAM ROCm GPUs can keep weights on GPU", async () => {
+  adapters.mockImplementation((_file, _args, _options, callback) => {
+    callback(
+      null,
+      JSON.stringify({
+        adapters: [
+          {
+            name: "AMD Radeon(TM) 8060S Graphics",
+            luid,
+            dedicatedVideoMemory: 96 * 2 ** 30,
+            deviceId: 0,
+            highPerformanceRank: 0,
+          },
+        ],
+        cudaLuid: null,
+      }),
+    );
+  });
+  execute
+    .mockResolvedValueOnce({ stdout: "ROCm0\tAMD Radeon(TM) 8060S Graphics" })
+    .mockResolvedValueOnce({
+      stdout: JSON.stringify({ board: [board(16000)], peer: false }),
+    });
+  const guard = await prepareQwenPlatformGpu("sd-cli", {}, "rocm", 0, signal);
+  expect(guard.totalMemoryMiB).toBe(96 * 1024);
+  await expect(guard.wait(signal)).resolves.toBeUndefined();
+});
