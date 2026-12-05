@@ -140,6 +140,10 @@ function useSettingsFormSetters(
       setFluxBackend: createFormFieldDispatch(setValues, "fluxBackend"),
       setFluxMode: createFormFieldDispatch(setValues, "fluxMode"),
       setQwenMode: createFormFieldDispatch(setValues, "qwenMode"),
+      setKeepInpaintingModelLoaded: createFormFieldDispatch(
+        setValues,
+        "keepInpaintingModelLoaded",
+      ),
       setAllowUnsafeLowMemoryFlux: createFormFieldDispatch(
         setValues,
         "allowUnsafeLowMemoryFlux",

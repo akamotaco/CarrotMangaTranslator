@@ -327,6 +327,7 @@ function resolveDefaultInpaintingSettings(
         env.MGT_KOHARU_INPAINT_BACKEND,
       "auto",
     ),
+    keepLoadedUntilExit: false,
     allowUnsafeLowMemoryFlux: false,
     bubbleLayoutAfterInpainting: false,
     bubbleLayoutPaddingRatio: DEFAULT_BUBBLE_LAYOUT_PADDING_RATIO,

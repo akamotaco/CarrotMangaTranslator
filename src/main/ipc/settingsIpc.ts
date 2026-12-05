@@ -42,6 +42,10 @@ import {
   type CodexAccountIpcRuntime,
 } from "./codexAccountIpc";
 import { registerSettingsFilePickers } from "./settingsFilePickerIpc";
+import {
+  disposeCachedInpaintingEngines,
+  isInpaintingKeepResidentActive,
+} from "../inpainting/inpaintingEnginePool";
 
 export type SettingsIpcDependencies = {
   modelTestEndpointRuntime?: ModelTestEndpointRuntime;
@@ -133,6 +137,12 @@ function registerSettingsReadWriteIpc(context: IpcContext): void {
       const saved = await saveAppSettings(
         parseIpcPayload(AppSettingsSchema, settings, "설정 저장"),
       );
+      if (
+        !saved.inpainting?.keepLoadedUntilExit &&
+        isInpaintingKeepResidentActive()
+      ) {
+        await disposeCachedInpaintingEngines("settings-changed");
+      }
       broadcastUiLocale(setMainLocale(saved.ui?.locale));
       return maskAppSettingsSecrets(saved);
     },
@@ -142,6 +152,12 @@ function registerSettingsReadWriteIpc(context: IpcContext): void {
     settingsIpcContracts.resetSettings,
     async () => {
       const reset = await resetAppSettings();
+      if (
+        !reset.inpainting?.keepLoadedUntilExit &&
+        isInpaintingKeepResidentActive()
+      ) {
+        await disposeCachedInpaintingEngines("settings-reset");
+      }
       broadcastUiLocale(setMainLocale(reset.ui?.locale));
       return maskAppSettingsSecrets(reset);
     },

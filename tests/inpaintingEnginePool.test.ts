@@ -9,9 +9,12 @@ import type { AppPaths } from "../src/main/appPaths";
 import type { InpaintingEngine } from "../src/main/inpainting/inpaintingEngine";
 import {
   acquireInpaintingEngine,
+  disposeCachedInpaintingEngines,
+  isInpaintingKeepResidentActive,
   type InpaintingEngineLease,
   type InpaintingEnginePoolDependencies,
 } from "../src/main/inpainting/inpaintingEnginePool";
+import { LeasedIdleResourcePool } from "../src/main/runtimeSupport/leasedIdleResource";
 
 vi.mock("node:os", async (original) => {
   const os = await original<typeof import("node:os")>();
@@ -109,6 +112,71 @@ describe("selected inpainting model routing", () => {
     await lease.release();
     expect(native.release).toHaveBeenCalledTimes(1);
     expect(qwen.dispose).toHaveBeenCalledWith("workload-complete");
+  });
+
+  it("keeps the inpainting engine resident until shutdown when keepLoadedUntilExit is enabled", async () => {
+    const native = makeLease("qwen-image-2.1");
+    const qwen = {
+      acquire: vi.fn(async () => ({
+        engine: native.engine,
+        release: async () => {
+          await native.release();
+        },
+      })),
+      dispose: vi.fn(async () => true),
+    };
+    const deps = { ...dependencies, qwen };
+    const lease = await acquireInpaintingEngine(
+      {
+        appPaths,
+        model: "qwen-image-2.1",
+        fluxBackend: "rocm-native",
+        qwenMode: "turbo",
+        keepLoadedUntilExit: true,
+      },
+      deps,
+    );
+    expect(qwen.acquire).toHaveBeenCalledWith(
+      expect.objectContaining({ keepLoadedUntilExit: true }),
+    );
+    expect(isInpaintingKeepResidentActive()).toBe(true);
+    await lease.release();
+    expect(native.release).toHaveBeenCalledTimes(1);
+    expect(qwen.dispose).not.toHaveBeenCalled();
+
+    await disposeCachedInpaintingEngines("shutdown", deps);
+    expect(isInpaintingKeepResidentActive()).toBe(false);
+    expect(qwen.dispose).toHaveBeenCalledWith("shutdown");
+  });
+
+  it("skips idle TTL expiry when LeasedIdleResourcePool acquires with keepResident", async () => {
+    vi.useFakeTimers();
+    try {
+      const dispose = vi.fn(async () => {});
+      const pool = new LeasedIdleResourcePool<{ id: number }>({
+        idleTtlMs: 1_000,
+        isReusable: () => true,
+        dispose,
+      });
+      const first = await pool.acquire("qwen", async () => ({ id: 1 }), {
+        keepResident: true,
+      });
+      first.release();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(dispose).not.toHaveBeenCalled();
+
+      const second = await pool.acquire("qwen", async () => ({ id: 2 }), {
+        keepResident: true,
+      });
+      expect(second.reused).toBe(true);
+      expect(second.resource.id).toBe(1);
+      second.release();
+
+      expect(await pool.dispose("app-quit")).toBe(true);
+      expect(dispose).toHaveBeenCalledWith({ id: 1 }, "app-quit");
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("rejects unsupported devices and pre-cancelled jobs before loading model files", async () => {
     try {

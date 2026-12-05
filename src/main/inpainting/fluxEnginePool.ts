@@ -39,28 +39,14 @@ export async function acquireFluxInpaintingEngine(options: {
   appPaths: AppPaths;
   fluxBackend?: FluxBackend;
   fluxMode?: FluxMode;
+  keepLoadedUntilExit?: boolean;
   computeGpuIndex?: number;
   signal?: AbortSignal;
   onProgress?: (progress: InpaintingRuntimeProgress) => void;
 }): Promise<FluxEngineLease> {
-  const runtimeDir = join(
-    options.appPaths.dataRoot,
-    "models",
-    "inpainting",
-    "mgt-flux-klein-runtime",
-  );
-  const modelDir = join(
-    options.appPaths.dataRoot,
-    "models",
-    "inpainting",
-    "flux-klein-4b",
-  );
-  const runRootDir = join(
-    options.appPaths.dataRoot,
-    "tmp",
-    "runtime",
-    "flux-inpainting",
-  );
+  const runtimeDir = join(options.appPaths.dataRoot, "models", "inpainting", "mgt-flux-klein-runtime");
+  const modelDir = join(options.appPaths.dataRoot, "models", "inpainting", "flux-klein-4b");
+  const runRootDir = join(options.appPaths.dataRoot, "tmp", "runtime", "flux-inpainting");
   const fluxBackend =
     options.fluxBackend ??
     (process.platform === "darwin" ? "metal-native" : "cuda-native");
@@ -84,20 +70,23 @@ export async function acquireFluxInpaintingEngine(options: {
   const fluxMode = options.fluxMode ?? "normal";
   const key = `${fluxBackend}\n${fluxMode}\n${computeGpuIndex ?? "auto"}\n${cudaDevice?.uuid ?? "none"}\n${nvidiaComputeCapability ?? "generic"}\nsm75-fp16=${sm75Fp16Enabled}\n${runtimeDir}\n${modelDir}\n${runRootDir}`;
 
-  const lease = await fluxEnginePool.acquire(key, () =>
-    prepareFluxInpaintingEngine({
-      runtimeDir,
-      modelDir,
-      fluxBackend,
-      fluxMode,
-      computeGpuIndex,
-      cudaDevice,
-      nvidiaComputeCapability,
-      sm75Fp16Enabled,
-      runRootDir,
-      signal: options.signal,
-      onProgress: options.onProgress,
-    }),
+  const lease = await fluxEnginePool.acquire(
+    key,
+    () =>
+      prepareFluxInpaintingEngine({
+        runtimeDir,
+        modelDir,
+        fluxBackend,
+        fluxMode,
+        computeGpuIndex,
+        cudaDevice,
+        nvidiaComputeCapability,
+        sm75Fp16Enabled,
+        runRootDir,
+        signal: options.signal,
+        onProgress: options.onProgress,
+      }),
+    { keepResident: options.keepLoadedUntilExit === true },
   );
   if (lease.reused) {
     options.onProgress?.({

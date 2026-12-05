@@ -91,6 +91,13 @@ describeWindows("app settings helpers: GPU and OCR hardware routing", () => {
       parseStoredAppSettings(JSON.stringify({ inpainting: {} }), strixDefaults)
         .inpainting?.qwenMode,
     ).toBe("turbo");
+    expect(strixDefaults.inpainting?.keepLoadedUntilExit).toBe(false);
+    expect(
+      parseStoredAppSettings(
+        JSON.stringify({ inpainting: { keepLoadedUntilExit: true } }),
+        strixDefaults,
+      ).inpainting?.keepLoadedUntilExit,
+    ).toBe(true);
     for (const backend of ["vulkan-native", "vulkan", "vk"]) {
       const stored = parseStoredAppSettings(
         JSON.stringify({

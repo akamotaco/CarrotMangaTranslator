@@ -113,6 +113,7 @@ type BuildSettingsFromFormInput = {
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
   qwenMode?: QwenMode;
+  keepInpaintingModelLoaded?: boolean;
   allowUnsafeLowMemoryFlux: boolean;
   bubbleLayoutPaddingRatio: number;
   keybindings: KeybindingOverrides;
@@ -203,6 +204,8 @@ function buildInpaintingSettings(input: BuildSettingsFromFormInput) {
     fluxBackend: input.fluxBackend,
     fluxMode: input.fluxMode,
     qwenMode: input.qwenMode ?? initial?.qwenMode ?? "standard",
+    keepLoadedUntilExit:
+      input.keepInpaintingModelLoaded ?? initial?.keepLoadedUntilExit ?? false,
     allowUnsafeLowMemoryFlux: input.allowUnsafeLowMemoryFlux,
     bubbleLayoutPaddingRatio: input.bubbleLayoutPaddingRatio,
     koharuBackend: initial?.koharuBackend ?? "auto",

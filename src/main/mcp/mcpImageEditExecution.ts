@@ -99,6 +99,7 @@ async function acquireLocalEngine(input: Production, command: Erasure) {
     fluxMode: inpainting.fluxMode,
     qwenMode: inpainting.qwenMode,
     koharuBackend: inpainting.koharuBackend,
+    keepLoadedUntilExit: inpainting.keepLoadedUntilExit === true,
     computeGpuIndex: settings.hardware?.computeGpuIndex,
     allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux ?? false,
     signal: input.signal,

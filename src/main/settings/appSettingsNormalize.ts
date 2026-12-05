@@ -180,15 +180,13 @@ function normalizeInpaintingSettings(
   return {
     model: resolveStoredInpaintingModel(inpainting, defaults),
     fluxBackend: resolveStoredFluxBackend(inpainting, defaults),
-    fluxMode:
-      stored.fluxMode === "light" || stored.fluxMode === "normal"
-        ? stored.fluxMode
-        : (fallback.fluxMode ?? "normal"),
-    qwenMode:
-      stored.qwenMode === "turbo" || stored.qwenMode === "standard"
-        ? stored.qwenMode
-        : (fallback.qwenMode ?? "standard"),
+    fluxMode: resolveStoredMode(stored.fluxMode, ["light", "normal"] as const, fallback.fluxMode ?? "normal"),
+    qwenMode: resolveStoredMode(stored.qwenMode, ["turbo", "standard"] as const, fallback.qwenMode ?? "standard"),
     koharuBackend: resolveStoredKoharuInpaintingBackend(inpainting, defaults),
+    keepLoadedUntilExit: resolveBoolean(
+      stored.keepLoadedUntilExit,
+      fallback.keepLoadedUntilExit ?? false,
+    ),
     allowUnsafeLowMemoryFlux: resolveBoolean(
       stored.allowUnsafeLowMemoryFlux,
       fallback.allowUnsafeLowMemoryFlux ?? false,
@@ -204,6 +202,16 @@ function normalizeInpaintingSettings(
       MAX_BUBBLE_LAYOUT_PADDING_RATIO,
     ),
   };
+}
+
+function resolveStoredMode<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  return typeof value === "string" && allowed.includes(value as T)
+    ? (value as T)
+    : fallback;
 }
 
 export function parseStoredAppSettings(

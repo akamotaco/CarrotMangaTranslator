@@ -58,6 +58,11 @@ const defaultDependencies: InpaintingEnginePoolDependencies = {
   totalMemoryBytes: totalmem,
 };
 export const FLUX_RECOMMENDED_UNIFIED_MEMORY_MB = 16 * 1024;
+let keepResidentActive = false;
+
+export function isInpaintingKeepResidentActive(): boolean {
+  return keepResidentActive;
+}
 
 export async function acquireInpaintingEngine(
   options: {
@@ -67,6 +72,7 @@ export async function acquireInpaintingEngine(
     fluxMode?: FluxMode;
     qwenMode?: QwenMode;
     koharuBackend?: KoharuInpaintingBackend;
+    keepLoadedUntilExit?: boolean;
     computeGpuIndex?: number;
     allowUnsafeLowMemoryFlux?: boolean;
     signal?: AbortSignal;
@@ -102,6 +108,8 @@ async function acquireNativeEngine(
   assertModelCleanupComplete();
   options.signal?.throwIfAborted();
   const computeGpuIndex = normalizeComputeGpuIndex(options.computeGpuIndex);
+  const keepLoadedUntilExit = options.keepLoadedUntilExit === true;
+  keepResidentActive = keepLoadedUntilExit;
   if (options.model === "qwen-image-2.1")
     return switchToQwenEngine(options, computeGpuIndex, dependencies);
   await dependencies.qwen?.dispose("switch-from-qwen");
@@ -122,11 +130,13 @@ async function acquireNativeEngine(
         appPaths: options.appPaths,
         fluxBackend: options.fluxBackend,
         fluxMode: options.fluxMode,
+        keepLoadedUntilExit,
         computeGpuIndex,
         signal: options.signal,
         onProgress: options.onProgress,
       }),
       dependencies.disposeFlux,
+      keepLoadedUntilExit,
     );
   }
   await dependencies.disposeFlux("switch-to-koharu");
@@ -136,11 +146,13 @@ async function acquireNativeEngine(
       appPaths: options.appPaths,
       model: options.model,
       backend: options.koharuBackend ?? "auto",
+      keepLoadedUntilExit,
       computeGpuIndex,
       signal: options.signal,
       onProgress: options.onProgress,
     }),
     dependencies.disposeKoharu,
+    keepLoadedUntilExit,
   );
 }
 
@@ -149,6 +161,7 @@ async function switchToQwenEngine(
     appPaths,
     fluxBackend,
     qwenMode,
+    keepLoadedUntilExit,
     signal,
     onProgress,
   }: Parameters<typeof acquireInpaintingEngine>[0],
@@ -166,18 +179,21 @@ async function switchToQwenEngine(
     appPaths,
     fluxBackend,
     qwenMode,
+    keepLoadedUntilExit,
     computeGpuIndex,
     signal,
     onProgress,
   });
-  return workloadLease(lease, qwen.dispose);
+  return workloadLease(lease, qwen.dispose, keepLoadedUntilExit === true);
 }
 
 /** The existing job owns one lease for all its sequential pages. Release means
- * actual disposal, not scheduling the idle TTL. Never abort native cleanup. */
+ * actual disposal unless the user explicitly opted to keep the model loaded
+ * until process exit. Never abort native cleanup. */
 function workloadLease(
   lease: InpaintingEngineLease,
   dispose: (reason: string) => Promise<boolean>,
+  keepLoadedUntilExit = false,
 ): InpaintingEngineLease {
   let releasing: Promise<void> | undefined;
   return {
@@ -185,7 +201,7 @@ function workloadLease(
     release: () => {
       releasing ??= (async () => {
         await lease.release();
-        await dispose("workload-complete");
+        if (!keepLoadedUntilExit) await dispose("workload-complete");
       })();
       return releasing;
     },
@@ -212,6 +228,7 @@ export async function disposeCachedInpaintingEngines(
   reason: string,
   dependencies: InpaintingEnginePoolDependencies = defaultDependencies,
 ): Promise<boolean> {
+  keepResidentActive = false;
   const settled = await Promise.allSettled([
     dependencies.disposeFlux(reason),
     dependencies.disposeKoharu(reason),

@@ -39,6 +39,7 @@ type AcquireKoharuEngineOptions = {
   appPaths: AppPaths;
   model: KoharuInpaintingModel;
   backend: KoharuInpaintingBackend;
+  keepLoadedUntilExit?: boolean;
   computeGpuIndex?: number;
   signal?: AbortSignal;
   onProgress?: (progress: InpaintingRuntimeProgress) => void;
@@ -74,12 +75,15 @@ export async function acquireKoharuInpaintingEngine(
   for (const [candidateIndex, backend] of candidates.entries()) {
     const key = `${options.model}\n${backend}\n${computeGpuIndex ?? "auto"}\n${runtimeDir}\n${modelDir}\n${runRootDir}\n${cudaRuntimeDir}`;
     try {
-      const lease = await koharuEnginePool.acquire(key, () =>
-        prepareKoharuEngineCandidate(
-          paths,
-          { ...options, computeGpuIndex },
-          backend,
-        ),
+      const lease = await koharuEnginePool.acquire(
+        key,
+        () =>
+          prepareKoharuEngineCandidate(
+            paths,
+            { ...options, computeGpuIndex },
+            backend,
+          ),
+        { keepResident: options.keepLoadedUntilExit === true },
       );
       if (lease.reused) {
         options.onProgress?.({

@@ -34,6 +34,7 @@ export type HardwareSettingsPanelProps = {
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
   qwenMode?: QwenMode;
+  keepInpaintingModelLoaded?: boolean;
   graphicsGpuPreference: GraphicsGpuPreference;
   inpaintingModel: InpaintingModel;
   isFluxBackendOptionDisabled: (backend: FluxBackend) => boolean;
@@ -44,6 +45,7 @@ export type HardwareSettingsPanelProps = {
   setFluxBackend: React.Dispatch<React.SetStateAction<FluxBackend>>;
   setFluxMode: React.Dispatch<React.SetStateAction<FluxMode>>;
   setQwenMode?: React.Dispatch<React.SetStateAction<QwenMode>>;
+  setKeepInpaintingModelLoaded?: React.Dispatch<React.SetStateAction<boolean>>;
   setGraphicsGpuPreference: React.Dispatch<
     React.SetStateAction<GraphicsGpuPreference>
   >;

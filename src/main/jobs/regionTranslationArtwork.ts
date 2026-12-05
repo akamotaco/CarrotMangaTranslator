@@ -195,6 +195,7 @@ async function eraseRegionWithConfiguredEngine(
       fluxMode: inpainting.fluxMode,
       qwenMode: inpainting.qwenMode,
       koharuBackend: inpainting.koharuBackend,
+      keepLoadedUntilExit: inpainting.keepLoadedUntilExit === true,
       computeGpuIndex: settings.hardware?.computeGpuIndex,
       allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux ?? false,
       signal,

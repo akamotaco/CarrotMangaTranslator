@@ -238,6 +238,8 @@ type InpaintingSettings = {
   fluxMode?: FluxMode;
   qwenMode?: QwenMode;
   koharuBackend?: KoharuInpaintingBackend;
+  /** Keep the inpainting model resident until app exit instead of unloading after each job. */
+  keepLoadedUntilExit?: boolean;
   /** Explicit Alpha opt-in for Flux Metal below the recommended 16 GiB. */
   allowUnsafeLowMemoryFlux?: boolean;
   /** Run bubble-aware text placement after an inpainting result is created. */

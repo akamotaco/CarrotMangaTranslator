@@ -308,6 +308,7 @@ export const AppSettingsSchema = z
         fluxMode: z.enum(["normal", "light"]).optional(),
         qwenMode: z.enum(["standard", "turbo"]).optional(),
         koharuBackend: KoharuInpaintingBackendSchema.optional(),
+        keepLoadedUntilExit: z.boolean().optional(),
         allowUnsafeLowMemoryFlux: z.boolean().optional(),
         bubbleLayoutAfterInpainting: z.boolean().optional(),
         bubbleLayoutPaddingRatio: z.number().min(MIN_BUBBLE_LAYOUT_PADDING_RATIO).max(MAX_BUBBLE_LAYOUT_PADDING_RATIO).optional(),

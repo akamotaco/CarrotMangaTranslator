@@ -8,6 +8,7 @@ type LeasedIdleResourceEntry<TResource> = {
   key: string;
   resource: TResource;
   activeLeases: number;
+  keepResident: boolean;
   idleTimer: ReturnType<typeof setTimeout> | null;
   disposeReason: string | null;
   disposePromise: Promise<void> | null;
@@ -39,7 +40,9 @@ export class LeasedIdleResourcePool<TResource> {
   acquire(
     key: string,
     create: () => Promise<TResource>,
+    acquireOptions?: { keepResident?: boolean },
   ): Promise<LeasedIdleResourceLease<TResource>> {
+    const keepResident = acquireOptions?.keepResident === true;
     return this.runTransition(async () => {
       // Explicit disposal clears current, not ownership of failed resources.
       for (const entry of this.entries) {
@@ -54,6 +57,7 @@ export class LeasedIdleResourcePool<TResource> {
         this.options.isReusable(existing.resource)
       ) {
         this.clearIdleTimer(existing);
+        existing.keepResident = keepResident;
         return this.createLease(existing, true);
       }
       if (existing) {
@@ -64,6 +68,7 @@ export class LeasedIdleResourcePool<TResource> {
         key,
         resource: await create(),
         activeLeases: 0,
+        keepResident,
         idleTimer: null,
         disposeReason: null,
         disposePromise: null,
@@ -118,7 +123,7 @@ export class LeasedIdleResourcePool<TResource> {
     if (entry.activeLeases > 0) return;
     for (const resolve of entry.releaseWaiters) resolve();
     entry.releaseWaiters.clear();
-    if (entry.disposePromise) return;
+    if (entry.disposePromise || entry.keepResident) return;
     entry.idleTimer = setTimeout(() => {
       void this.requestDisposal(entry, "idle-ttl").catch((error: unknown) => {
         // Observe the timer rejection without losing it: acquisitions reject

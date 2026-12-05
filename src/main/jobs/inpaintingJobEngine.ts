@@ -46,6 +46,7 @@ export async function acquireInpaintingEngineIfNeeded({
     fluxMode: inpainting.fluxMode,
     qwenMode: inpainting.qwenMode,
     koharuBackend: inpainting.koharuBackend,
+    keepLoadedUntilExit: inpainting.keepLoadedUntilExit === true,
     computeGpuIndex: appSettings.hardware?.computeGpuIndex,
     allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux ?? false,
     signal: abortController.signal,

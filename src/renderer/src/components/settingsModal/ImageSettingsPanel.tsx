@@ -5,7 +5,10 @@ import { useTranslation } from "react-i18next";
 import { CodexSettingsFields } from "./CodexSettingsFields";
 import type { EngineSettingsPanelProps } from "./EngineSettingsPanelTypes";
 import type { HardwareSettingsPanelProps } from "./hardwareSettingsTypes";
-import { InpaintingModelSettings } from "./InpaintingModelSettings";
+import {
+  InpaintingModelSettings,
+  InpaintingUnloadToggle,
+} from "./InpaintingModelSettings";
 import { SettingsSection } from "./SettingsSection";
 import { ClaudeSettingsFields } from "./ClaudeSettingsFields";
 import { Select } from "../ui/Select";
@@ -23,6 +26,7 @@ export function ImageSettingsPanel({
       <SettingsSection title={t("settings.image.localErasure")}>
         <InpaintingModelSettings {...hardware} />
         <InpaintingSettingsSection {...hardware} />
+        <InpaintingUnloadToggle {...hardware} />
       </SettingsSection>
       <SettingsSection title={t("settings.image.codex")}>
         <CodexSettingsFields {...engine} imageOnly />

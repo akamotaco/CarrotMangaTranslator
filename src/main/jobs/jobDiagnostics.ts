@@ -119,6 +119,7 @@ function executionSettingsDiagnostic(settings: AppSettings) {
       fluxMode: inpainting.fluxMode,
       qwenMode: inpainting.qwenMode,
       koharuBackend: inpainting.koharuBackend,
+      keepLoadedUntilExit: inpainting.keepLoadedUntilExit,
     },
   };
 }

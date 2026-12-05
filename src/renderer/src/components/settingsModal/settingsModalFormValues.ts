@@ -139,6 +139,7 @@ export type SettingsFormValues = {
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
   qwenMode: QwenMode;
+  keepInpaintingModelLoaded: boolean;
   allowUnsafeLowMemoryFlux: boolean;
   bubbleLayoutPaddingRatio: number;
   maxTokens: string;
@@ -301,6 +302,7 @@ function resolveHardwareFormValues(
   | "fluxBackend"
   | "fluxMode"
   | "qwenMode"
+  | "keepInpaintingModelLoaded"
   | "allowUnsafeLowMemoryFlux"
   | "bubbleLayoutPaddingRatio"
 > {
@@ -320,6 +322,7 @@ function resolveHardwareFormValues(
         settings.runtimeHardware?.gpuMemoryMb,
       ),
     qwenMode: resolveInitialQwenMode(inpainting, settings.runtimeHardware),
+    keepInpaintingModelLoaded: inpainting.keepLoadedUntilExit === true,
     allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux === true,
     bubbleLayoutPaddingRatio:
       inpainting.bubbleLayoutPaddingRatio ??

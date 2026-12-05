@@ -48,6 +48,41 @@ export function InpaintingModelSettings(
   );
 }
 
+export function InpaintingUnloadToggle({
+  clearTestState,
+  controlsBusy,
+  keepInpaintingModelLoaded = false,
+  setKeepInpaintingModelLoaded,
+}: {
+  clearTestState: () => void;
+  controlsBusy: boolean;
+  keepInpaintingModelLoaded?: boolean;
+  setKeepInpaintingModelLoaded?: React.Dispatch<React.SetStateAction<boolean>>;
+}): React.JSX.Element {
+  const { t } = useTranslation("components");
+  return (
+    <div className="settings-field-stack">
+      <span>{t("settings.hardware.inpaintingUnloadPolicy")}</span>
+      <ControlTooltip floating content={t("settings.hardware.inpaintingUnloadHint")}>
+        <CheckboxField
+          variant="switch"
+          checked={keepInpaintingModelLoaded}
+          disabled={controlsBusy}
+          label={t(
+            keepInpaintingModelLoaded
+              ? "settings.hardware.inpaintingUnloadOnExit"
+              : "settings.hardware.inpaintingUnloadImmediate",
+          )}
+          onCheckedChange={(checked) => {
+            clearTestState();
+            setKeepInpaintingModelLoaded?.(checked);
+          }}
+        />
+      </ControlTooltip>
+    </div>
+  );
+}
+
 function InpaintingModelButton({
   allowUnsafeLowMemoryFlux,
   clearTestState,

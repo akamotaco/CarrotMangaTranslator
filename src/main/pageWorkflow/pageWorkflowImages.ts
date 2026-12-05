@@ -227,6 +227,7 @@ async function acquireWorkflowErasure(
         fluxMode: settings.inpainting?.fluxMode,
         qwenMode: settings.inpainting?.qwenMode,
         koharuBackend: settings.inpainting?.koharuBackend,
+        keepLoadedUntilExit: settings.inpainting?.keepLoadedUntilExit === true,
         computeGpuIndex: settings.hardware?.computeGpuIndex,
         allowUnsafeLowMemoryFlux:
           settings.inpainting?.allowUnsafeLowMemoryFlux ?? false,

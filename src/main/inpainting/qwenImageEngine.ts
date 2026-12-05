@@ -45,6 +45,7 @@ type Options = {
   appPaths: AppPaths;
   fluxBackend?: FluxBackend;
   qwenMode?: QwenMode;
+  keepLoadedUntilExit?: boolean;
   computeGpuIndex?: number;
   signal?: AbortSignal;
   onProgress?: (event: InpaintingRuntimeProgress) => void;
@@ -127,6 +128,7 @@ export async function acquireQwenInpaintingEngine(options: Options) {
         dispose: () => worker.dispose(),
       } satisfies InpaintingEngine;
     },
+    { keepResident: options.keepLoadedUntilExit === true },
   );
   return { engine: lease.resource, release: lease.release };
 }

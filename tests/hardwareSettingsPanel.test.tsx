@@ -34,7 +34,10 @@ import {
   FluxBackendSettings,
   QwenBackendSettings,
 } from "../src/renderer/src/components/settingsModal/FluxBackendSettings";
-import { InpaintingModelSettings } from "../src/renderer/src/components/settingsModal/InpaintingModelSettings";
+import {
+  InpaintingModelSettings,
+  InpaintingUnloadToggle,
+} from "../src/renderer/src/components/settingsModal/InpaintingModelSettings";
 import type {
   FluxBackend,
   QwenMode,
@@ -865,4 +868,28 @@ it("recommends Qwen Turbo mode on AMD Strix Halo (gfx1151)", () => {
   ).toMatchObject({
     qwenMode: "standard",
   });
+});
+
+it("toggles inpainting model unload timing between immediate and process exit", () => {
+  const clearTestState = vi.fn();
+  function Fixture() {
+    const [keepLoaded, setKeepLoaded] = React.useState(false);
+    return (
+      <InpaintingUnloadToggle
+        clearTestState={clearTestState}
+        controlsBusy={false}
+        keepInpaintingModelLoaded={keepLoaded}
+        setKeepInpaintingModelLoaded={setKeepLoaded}
+      />
+    );
+  }
+  render(<Fixture />);
+  const toggle = screen.getByRole("switch");
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(toggle.textContent).toContain("작업 완료 후 바로 언로드");
+
+  fireEvent.click(toggle);
+  expect(clearTestState).toHaveBeenCalledOnce();
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(toggle.textContent).toContain("프로세스 종료 시 언로드 (메모리 상주)");
 });

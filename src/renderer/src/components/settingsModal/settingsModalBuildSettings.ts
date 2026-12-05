@@ -88,6 +88,7 @@ export function buildSettingsFromDraft({
     fluxBackend: values.fluxBackend,
     fluxMode: values.fluxMode,
     qwenMode: values.qwenMode,
+    keepInpaintingModelLoaded: values.keepInpaintingModelLoaded,
     allowUnsafeLowMemoryFlux: values.allowUnsafeLowMemoryFlux,
     bubbleLayoutPaddingRatio: values.bubbleLayoutPaddingRatio,
     maxTokens: draft.parsedMaxTokens,

@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { disposeCachedInpaintingEngines } from "./inpainting/inpaintingEnginePool";
+import {
+  disposeCachedInpaintingEngines,
+  isInpaintingKeepResidentActive,
+} from "./inpainting/inpaintingEnginePool";
 import {
   createTranslationRuntimePort,
   type GpuMemoryCoordinator,
@@ -19,7 +22,10 @@ import type { SoundEffectReviewRegion } from "../shared/soundEffectReview";
 import { disposeCachedKoharuLayoutSessions } from "./bubbleLayout/session";
 
 const gpuMemoryCoordinator: GpuMemoryCoordinator = {
-  releaseIdleResources: disposeCachedInpaintingEngines,
+  releaseIdleResources: (reason) =>
+    isInpaintingKeepResidentActive()
+      ? Promise.resolve(false)
+      : disposeCachedInpaintingEngines(reason),
 };
 
 const hayaiRegionPrepass: HayaiOcrRegionPrepassPort = {
