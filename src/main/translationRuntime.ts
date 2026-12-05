@@ -20,13 +20,44 @@ import { prepareHayaiRegions } from "./textDetection/hayaiRegionPrepass";
 import type { HayaiRegionManifest } from "./textDetection/hayaiRegionGeometry";
 import type { SoundEffectReviewRegion } from "../shared/soundEffectReview";
 import { disposeCachedKoharuLayoutSessions } from "./bubbleLayout/session";
+import { startHayaiRecognitionSession } from "./pipeline/hayaiRecognitionSession";
+import { disposeCachedHayaiWorkers } from "./pipeline/hayaiWorkerPool";
+import type { TranslationOptions } from "./appSettings";
 
 const gpuMemoryCoordinator: GpuMemoryCoordinator = {
-  releaseIdleResources: (reason) =>
-    isInpaintingKeepResidentActive()
-      ? Promise.resolve(false)
-      : disposeCachedInpaintingEngines(reason),
+  releaseIdleResources: async (reason) => {
+    if (isInpaintingKeepResidentActive()) return false;
+    const settled = await Promise.allSettled([
+      disposeCachedInpaintingEngines(reason),
+      ...(reason === "gemma-start" ? [disposeCachedHayaiWorkers(reason)] : []),
+    ]);
+    return settled.some((r) => r.status === "fulfilled" && r.value);
+  },
 };
+
+async function runPooledHayaiGpuBatch(
+  optionsList: TranslationOptions[],
+  normalize: (options: TranslationOptions) => Promise<OcrBboxResult>,
+): Promise<OcrBboxResult[]> {
+  const first = optionsList[0];
+  if (!first) return [];
+  const session = await startHayaiRecognitionSession(first, normalize);
+  const results: OcrBboxResult[] = [];
+  try {
+    for (const [index, page] of optionsList.entries()) {
+      page.onProgress?.({
+        phase: "ocr_running",
+        progressText: `HayaiOCR (${index + 1}/${optionsList.length})`,
+        progressCurrent: index + 1,
+        progressTotal: optionsList.length,
+      });
+      results.push(await session.collect(page));
+    }
+    return results;
+  } finally {
+    await session.dispose();
+  }
+}
 
 const hayaiRegionPrepass: HayaiOcrRegionPrepassPort = {
   prepare: async (options) => {
@@ -71,6 +102,7 @@ export function loadTranslationRuntimePort(): TranslationRuntimePort {
       gpuMemory: gpuMemoryCoordinator,
       groupingEvidence,
       hayaiRegionPrepass,
+      hayaiGpuBatchRunner: runPooledHayaiGpuBatch,
       runtime,
     }),
   );
@@ -83,6 +115,7 @@ export async function disposeTranslationRuntimeResources(
     runtimeResources?.groupingEvidence.releaseIdleResources(reason) ??
       Promise.resolve(false),
     disposeCachedKoharuLayoutSessions(),
+    disposeCachedHayaiWorkers(reason),
   ]);
   const errors = settled.flatMap((result) =>
     result.status === "rejected" ? [result.reason] : [],

@@ -176,7 +176,9 @@ async function releaseKoharuLayoutSession(
 }
 
 export function resolveKoharuCpuThreadCount(): number {
-  return Math.max(1, Math.min(8, availableParallelism()));
+  const logical = availableParallelism();
+  if (logical <= 8) return Math.max(1, logical);
+  return Math.min(16, Math.max(8, Math.floor(logical / 2)));
 }
 
 /**

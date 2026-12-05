@@ -6,6 +6,10 @@ import { createRequire } from "node:module";
 import type { TranslationOptions } from "../src/main/appSettings";
 import type { OcrBboxResult } from "../src/main/pipeline/types";
 import { startHayaiRecognitionSession } from "../src/main/pipeline/hayaiRecognitionSession";
+import {
+  disposeCachedHayaiWorkers,
+  openHayaiGpuBridge,
+} from "../src/main/pipeline/hayaiWorkerPool";
 
 const boundary = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -105,6 +109,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await Promise.all(sessions.splice(0).map((session) => session.dispose()));
+  await disposeCachedHayaiWorkers("test-cleanup");
   await rm(root, { recursive: true, force: true });
 });
 
@@ -219,5 +224,53 @@ describe("Hayai recognition session adapter", () => {
       start({ ...options, abortSignal: controller.signal }),
     ).rejects.toMatchObject({ name: "AbortError" });
     expect(boundary.spawn).not.toHaveBeenCalled();
+  });
+
+  it("reuses one pooled GPU Hayai worker across sessions and C18 bridge requests", async () => {
+    const gpuOptions = { ...options, ocrDevice: "gpu" as const };
+    const first = await start(gpuOptions);
+    await first.collect({ ...gpuOptions, imagePath: "p1.png" });
+    await first.dispose();
+
+    const second = await start(gpuOptions);
+    await second.collect({ ...gpuOptions, imagePath: "p2.png" });
+    await second.dispose();
+
+    const bridge = await openHayaiGpuBridge(gpuOptions);
+    if (!bridge) throw new Error("expected GPU Hayai bridge");
+    try {
+      const forbidden = await fetch(bridge.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-MGT-Hayai-Token": "wrong" },
+        body: JSON.stringify({
+          image: "p3.png",
+          regions: "regions.json",
+          output: join(root, "bridge-out.json"),
+        }),
+      });
+      expect(forbidden.status).toBe(403);
+
+      const bridgeOut = join(root, "bridge-out.json");
+      const ok = await fetch(bridge.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-MGT-Hayai-Token": bridge.token,
+        },
+        body: JSON.stringify({
+          image: "p3.png",
+          regions: "regions.json",
+          output: bridgeOut,
+          maxNewTokens: 96,
+        }),
+      });
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toMatchObject({ ok: true, output: bridgeOut });
+    } finally {
+      await bridge.close();
+    }
+
+    expect(boundary.spawn).toHaveBeenCalledTimes(1);
+    expect(await disposeCachedHayaiWorkers("shutdown")).toBe(true);
   });
 });

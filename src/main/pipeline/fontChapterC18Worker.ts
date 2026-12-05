@@ -25,6 +25,11 @@ type EnvironmentBuilder = {
   ) => NodeJS.ProcessEnv;
 };
 
+const cachedPythonProbe = new Map<
+  string,
+  { pythonAbi: string; pythonVersion: string }
+>();
+
 export async function prepareFontChapterC18WorkerRuntime(
   paths: AppPaths,
   options: TranslationOptions,
@@ -39,38 +44,43 @@ export async function prepareFontChapterC18WorkerRuntime(
     "ocrEnvironment",
   ) as EnvironmentBuilder;
   const env = environment.buildOcrRuntimeEnv(options, runtime);
-  const shell = loadRuntimeModuleFromDirectory(
-    paths.runtimeDir,
-    "shellCommand",
-  ) as {
-    runCommand: (
-      command: { executable: string; args: string[] },
-      options: {
-        env: NodeJS.ProcessEnv;
-        signal?: AbortSignal;
-        timeoutMs: number;
+  let probed = cachedPythonProbe.get(runtime.pythonPath);
+  if (!probed) {
+    const shell = loadRuntimeModuleFromDirectory(
+      paths.runtimeDir,
+      "shellCommand",
+    ) as {
+      runCommand: (
+        command: { executable: string; args: string[] },
+        options: {
+          env: NodeJS.ProcessEnv;
+          signal?: AbortSignal;
+          timeoutMs: number;
+        },
+      ) => Promise<{ stdout: string }>;
+    };
+    const probe = await shell.runCommand(
+      {
+        executable: runtime.pythonPath,
+        args: [
+          "-c",
+          "import sys; print(sys.implementation.cache_tag); print(sys.version.split()[0])",
+        ],
       },
-    ) => Promise<{ stdout: string }>;
-  };
-  const probe = await shell.runCommand(
-    {
-      executable: runtime.pythonPath,
-      args: [
-        "-c",
-        "import sys; print(sys.implementation.cache_tag); print(sys.version.split()[0])",
-      ],
-    },
-    { env, signal: options.abortSignal, timeoutMs: 30_000 },
-  );
-  const [pythonAbi, pythonVersion] = probe.stdout.trim().split(/\r?\n/);
-  if (pythonAbi !== "cpython-312" && pythonAbi !== "cpython-314")
-    throw new Error(`Unsupported font matching Python ABI: ${pythonAbi}`);
+      { env, signal: options.abortSignal, timeoutMs: 30_000 },
+    );
+    const [pythonAbi, pythonVersion] = probe.stdout.trim().split(/\r?\n/);
+    if (pythonAbi !== "cpython-312" && pythonAbi !== "cpython-314")
+      throw new Error(`Unsupported font matching Python ABI: ${pythonAbi}`);
+    probed = { pythonAbi, pythonVersion };
+    cachedPythonProbe.set(runtime.pythonPath, probed);
+  }
   logPipelineInfo("C23 Python runtime selected", {
     pythonPath: runtime.pythonPath,
-    pythonAbi,
-    pythonVersion,
+    pythonAbi: probed.pythonAbi,
+    pythonVersion: probed.pythonVersion,
   });
-  return { pythonPath: runtime.pythonPath, env, pythonAbi };
+  return { pythonPath: runtime.pythonPath, env, pythonAbi: probed.pythonAbi };
 }
 
 export async function launchFontChapterC18Worker(
@@ -79,6 +89,7 @@ export async function launchFontChapterC18Worker(
   assets: string,
   requestTimeoutMs: number,
   prepared?: Awaited<ReturnType<typeof prepareFontChapterC18WorkerRuntime>>,
+  extraEnv?: NodeJS.ProcessEnv,
 ) {
   options.abortSignal?.throwIfAborted();
   const runtime =
@@ -100,6 +111,7 @@ export async function launchFontChapterC18Worker(
     args: ["-u", join(paths.runtimeDir, "font-chapter-c18/worker.py")],
     env: {
       ...env,
+      ...extraEnv,
       C18_HAYAI_PYTHONPATH: env.PYTHONPATH ?? "",
       C18_HAYAI_CPU_WORKERS: String(workers),
       PYTHONPATH: [join(assets, "python-packages"), env.PYTHONPATH]

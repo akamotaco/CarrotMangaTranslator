@@ -110,17 +110,23 @@ async function releaseInpaintingBeforeGemma(
   }
 }
 
-export function createTranslationRuntimePort({
-  gpuMemory,
-  groupingEvidence,
-  hayaiRegionPrepass,
-  runtime,
-}: {
+type HayaiGpuBatchRunner = (
+  optionsList: TranslationOptions[],
+  normalize: (options: TranslationOptions) => Promise<OcrBboxResult>,
+) => Promise<OcrBboxResult[]>;
+
+type TranslationRuntimePortDeps = {
   gpuMemory: GpuMemoryCoordinator;
   groupingEvidence: OcrGroupingEvidencePort;
   hayaiRegionPrepass: HayaiOcrRegionPrepassPort;
+  hayaiGpuBatchRunner?: HayaiGpuBatchRunner;
   runtime: RuntimeModules;
-}): TranslationRuntimePort {
+};
+
+export function createTranslationRuntimePort(
+  deps: TranslationRuntimePortDeps,
+): TranslationRuntimePort {
+  const { gpuMemory, groupingEvidence, hayaiRegionPrepass, runtime } = deps;
   return {
     startPreparedHayaiSession: (options) =>
       prepareHayaiSession(options, gpuMemory, hayaiRegionPrepass, runtime),
@@ -150,22 +156,9 @@ export function createTranslationRuntimePort({
         ? collectHunyuanHints(options)
         : runtime.simplePage.collectOcrBboxHints(options);
     },
-    collectOcrHints: (options) =>
-      collectOcrHints({
-        gpuMemory,
-        groupingEvidence,
-        hayaiRegionPrepass,
-        runtime,
-        options,
-      }),
+    collectOcrHints: (options) => collectOcrHints({ ...deps, options }),
     collectOcrHintsBatch: (optionsList) =>
-      collectOcrHintsBatch({
-        gpuMemory,
-        groupingEvidence,
-        hayaiRegionPrepass,
-        runtime,
-        optionsList,
-      }),
+      collectOcrHintsBatch({ ...deps, optionsList }),
     annotateOcrGroupingEvidenceBatch: (optionsList, results) =>
       groupingEvidence.annotateBatch(optionsList, results),
     requestTranslation: (endpoint, options) =>
@@ -209,12 +202,17 @@ async function collectOcrHints({
   gpuMemory,
   groupingEvidence,
   hayaiRegionPrepass,
+  hayaiGpuBatchRunner,
   runtime,
   options,
 }: {
   gpuMemory: GpuMemoryCoordinator;
   groupingEvidence: OcrGroupingEvidencePort;
   hayaiRegionPrepass: HayaiOcrRegionPrepassPort;
+  hayaiGpuBatchRunner?: (
+    optionsList: TranslationOptions[],
+    normalize: (options: TranslationOptions) => Promise<OcrBboxResult>,
+  ) => Promise<OcrBboxResult[]>;
   runtime: RuntimeModules;
   options: TranslationOptions;
 }): Promise<OcrBboxResult> {
@@ -223,14 +221,17 @@ async function collectOcrHints({
     const [prepared] = await prepareHayaiRegionStage(hayaiRegionPrepass, [
       options,
     ]);
-    const collect =
+    const pageOptions = { ...options, ocrBboxRegionsPath: prepared.manifestPath };
+    const result =
       options.ocrPipeline === "hunyuan"
-        ? collectHunyuanHints
-        : runtime.simplePage.collectOcrBboxHints;
-    const result = await collect({
-      ...options,
-      ocrBboxRegionsPath: prepared.manifestPath,
-    });
+        ? await collectHunyuanHints(pageOptions)
+        : hayaiGpuBatchRunner && options.ocrDevice === "gpu"
+          ? (
+              await hayaiGpuBatchRunner([pageOptions], (page) =>
+                runtime.simplePage.collectOcrBboxHints(page),
+              )
+            )[0]
+          : await runtime.simplePage.collectOcrBboxHints(pageOptions);
     emitHayaiOcrProcessStopped(options);
     return prepared.finalize(result);
   }
@@ -242,12 +243,17 @@ async function collectOcrHintsBatch({
   gpuMemory,
   groupingEvidence,
   hayaiRegionPrepass,
+  hayaiGpuBatchRunner,
   runtime,
   optionsList,
 }: {
   gpuMemory: GpuMemoryCoordinator;
   groupingEvidence: OcrGroupingEvidencePort;
   hayaiRegionPrepass: HayaiOcrRegionPrepassPort;
+  hayaiGpuBatchRunner?: (
+    optionsList: TranslationOptions[],
+    normalize: (options: TranslationOptions) => Promise<OcrBboxResult>,
+  ) => Promise<OcrBboxResult[]>;
   runtime: RuntimeModules;
   optionsList: TranslationOptions[];
 }): Promise<OcrBboxResult[]> {
@@ -280,9 +286,14 @@ async function collectOcrHintsBatch({
       await session.dispose();
     }
   }
-  const results = runtime.simplePage.collectOcrBboxHintsBatch
-    ? await runtime.simplePage.collectOcrBboxHintsBatch(runtimeOptions)
-    : await collectSequentialOcr(runtime, runtimeOptions);
+  const results =
+    hayaiGpuBatchRunner && runtimeOptions[0]?.ocrDevice === "gpu"
+      ? await hayaiGpuBatchRunner(runtimeOptions, (page) =>
+          runtime.simplePage.collectOcrBboxHints(page),
+        )
+      : runtime.simplePage.collectOcrBboxHintsBatch
+        ? await runtime.simplePage.collectOcrBboxHintsBatch(runtimeOptions)
+        : await collectSequentialOcr(runtime, runtimeOptions);
   const progressOptions = optionsList[0];
   if (progressOptions) {
     emitHayaiOcrProcessStopped(progressOptions);

@@ -22,6 +22,7 @@ import type {
 } from "./fontChapterC18Types";
 import { logPipelineInfo } from "./pipelineLogger";
 import { withFontChapterC18Job } from "./fontChapterC18Lifecycle";
+import { openHayaiGpuBridge } from "./hayaiWorkerPool";
 import { runLocalInference } from "../runtimeSupport/localInferenceSection";
 import { prepareFontGlyphVerificationAssets } from "./fontGlyphVerificationAssets";
 
@@ -93,17 +94,13 @@ async function prepareChapter(
         glyphVerificationAssets,
       }),
     );
-    const worker = await launchFontChapterC18Worker(
-      paths,
-      options,
-      assets,
-      // The worker analyzes all eligible pages in a single request. Keep the
-      // existing half-hour minimum and allow one minute per analyzed page.
-      Math.min(2_147_483_647, Math.max(30, input.pages.length) * 60_000),
-      runtime,
+    const requestTimeoutMs = Math.min(
+      2_147_483_647,
+      Math.max(30, input.pages.length) * 60_000,
     );
+    const launched = await launchChapterWorkerWithBridge(paths, options, assets, requestTimeoutMs, runtime, signal);
     return {
-      worker,
+      worker: launched.disposable,
       read: async () => {
         signal.throwIfAborted();
         reportChapterAnalysis(
@@ -111,7 +108,8 @@ async function prepareChapter(
           glyphVerificationAssets,
           selected.length,
         );
-        const result = await worker.startRequest({ request }, signal).response;
+        const result = await launched.worker.startRequest({ request }, signal)
+          .response;
         if (!result.ok)
           throw new Error(`C18 chapter font matching failed: ${result.error}`);
         const parsed = resultSchema.parse(result.result);
@@ -127,6 +125,44 @@ async function prepareChapter(
       },
     };
   });
+}
+
+async function launchChapterWorkerWithBridge(
+  paths: AppPaths,
+  options: TranslationOptions,
+  assets: string,
+  requestTimeoutMs: number,
+  runtime: Awaited<ReturnType<typeof prepareFontChapterC18WorkerRuntime>>,
+  signal: AbortSignal,
+) {
+  const bridge = await openHayaiGpuBridge(options, signal);
+  try {
+    const worker = await launchFontChapterC18Worker(
+      paths,
+      options,
+      assets,
+      requestTimeoutMs,
+      runtime,
+      bridge
+        ? { MGT_HAYAI_BRIDGE_URL: bridge.url, MGT_HAYAI_BRIDGE_TOKEN: bridge.token }
+        : undefined,
+    );
+    return {
+      worker,
+      disposable: {
+        dispose: async () => {
+          try {
+            await worker.dispose();
+          } finally {
+            await bridge?.close();
+          }
+        },
+      },
+    };
+  } catch (error) {
+    await bridge?.close();
+    throw error;
+  }
 }
 
 function chapterWorkerOptions(

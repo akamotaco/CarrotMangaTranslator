@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from types import SimpleNamespace
+import urllib.request
 
 
 class HayaiPool:
@@ -27,6 +28,14 @@ class HayaiPool:
         self.children = []
         self.verifier = None
         self.fast_module = None
+        self.bridge_url = (
+            os.environ.get('MGT_HAYAI_BRIDGE_URL', '').strip()
+            if self.device != 'cpu' else ''
+        )
+        self.bridge_token = (
+            os.environ.get('MGT_HAYAI_BRIDGE_TOKEN', '').strip()
+            if self.bridge_url else ''
+        )
         if self.device == 'cpu' and request.get('glyphVerificationAssets'):
             spec = importlib.util.spec_from_file_location('glyph_fast', Path(__file__).with_name('glyph-fast-verification.py'))
             self.fast_module = importlib.util.module_from_spec(spec)
@@ -58,6 +67,13 @@ class HayaiPool:
         if not items:
             return
         started = time.perf_counter()
+        if self.bridge_url and self.bridge_token:
+            for index, item in enumerate(items, 1):
+                self.run_via_bridge(index, item, len(items))
+            print(json.dumps({'phase': 'font_ocr_batch_done', 'batch': str(batch),
+                              'items': len(items), 'workers': 1, 'bridged': True,
+                              'seconds': time.perf_counter() - started}), file=sys.stderr, flush=True)
+            return
         count = min(self.limit, len(items))
         try:
             while len(self.children) < count:
@@ -82,6 +98,31 @@ class HayaiPool:
         print(json.dumps({'phase': 'font_ocr_batch_done', 'batch': str(batch),
                           'items': len(items), 'workers': count,
                           'seconds': time.perf_counter() - started}), file=sys.stderr, flush=True)
+
+    def run_via_bridge(self, index, item, total):
+        print(json.dumps({'phase': 'start', 'index': index, 'total': total,
+                          'output': item['output'], 'count': 0}), file=sys.stderr, flush=True)
+        payload = json.dumps({
+            'image': item['image'],
+            'regions': item['regions'],
+            'output': item['output'],
+            'maxNewTokens': 96,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            self.bridge_url,
+            data=payload,
+            method='POST',
+            headers={
+                'Content-Type': 'application/json',
+                'X-MGT-Hayai-Token': self.bridge_token,
+            },
+        )
+        with urllib.request.urlopen(req, timeout=1800) as resp:
+            result = json.loads(resp.read().decode('utf-8'))
+        if not result.get('ok') or result.get('output') != item['output']:
+            raise RuntimeError(f'Hayai bridge failed: {result}')
+        print(json.dumps({'phase': 'done', 'index': index, 'total': total,
+                          'output': item['output'], 'count': result.get('count', 0)}), file=sys.stderr, flush=True)
 
     def consume(self, child, pending, total):
         while True:
@@ -131,11 +172,13 @@ class HayaiPool:
 def resolve_batch_size(runtime, device):
     torch = getattr(runtime, 'torch', None)
     version = getattr(torch, 'version', None)
-    if getattr(device, 'type', None) != 'cuda' or not getattr(version, 'cuda', None):
+    if getattr(device, 'type', None) != 'cuda' or not (
+        getattr(version, 'cuda', None) or getattr(version, 'hip', None)
+    ):
         return 8
     free, total = torch.cuda.mem_get_info(device)
-    # Keep low-memory/ROCm/CPU defaults. The existing runtime recursively splits
-    # a batch on CUDA OOM if another application consumes VRAM after this check.
+    # Use larger batches on high-VRAM CUDA and ROCm/HIP GPUs. The existing
+    # runtime recursively splits a batch on OOM if memory drops later.
     return 32 if free >= 8 * 1024 ** 3 and total >= 16 * 1024 ** 3 else 8
 
 
