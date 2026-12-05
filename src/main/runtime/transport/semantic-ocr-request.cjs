@@ -33,6 +33,10 @@ const {
   resolveStructuredTokenBudget,
 } = require("./semantic-ocr-request-builders.cjs");
 const { requestStructuredCompletion } = require("./structured-completion.cjs");
+const {
+  isSingleTurnTextTranslator,
+  requestSingleTurnFixedBlockTranslation,
+} = require("./single-turn-text-translation.cjs");
 
 /**
  * Translate code-owned OCR groups. The model receives the page for context,
@@ -59,6 +63,14 @@ async function requestFixedBlockTranslation(
     context;
   if (plan.blocks.length === 0) {
     return buildNoLexicalCandidatesResult(requestSummary);
+  }
+  if (isSingleTurnTextTranslator(options)) {
+    return requestSingleTurnFixedBlockTranslation(
+      server,
+      options,
+      context,
+      requestStartedAt,
+    );
   }
   const initialPass = await requestFixedBlockPass(
     server,

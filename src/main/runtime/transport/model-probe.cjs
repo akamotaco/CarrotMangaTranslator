@@ -36,6 +36,10 @@ const { buildChatRequestBody } = require("./request-bodies.cjs");
 const { createLinkedDeadlineController } = require("./http-deadline.cjs");
 
 const { withApiConversation } = require("./api-conversation.cjs");
+const {
+  buildSingleTurnProbeMessages,
+  isSingleTurnTextTranslator,
+} = require("./single-turn-text-translation.cjs");
 
 const VISION_PROBE_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -60,7 +64,9 @@ async function testModelReply(server, options) {
 
     const requestBody = buildChatRequestBody(
       boundedOptions,
-      buildProbeMessages(),
+      isSingleTurnTextTranslator(boundedOptions)
+        ? buildSingleTurnProbeMessages()
+        : buildProbeMessages(),
       isOpenAIApiProvider(boundedOptions) ? 1024 : 48,
     );
     if (!isOpenAIApiProvider(boundedOptions)) {
