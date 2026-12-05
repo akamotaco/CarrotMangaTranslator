@@ -32,7 +32,12 @@ type LaunchOptions = {
 
 export async function prepareNativeInferenceLaunch(
   options: LaunchOptions,
-): Promise<{ executable: string; manifest: string; env: NodeJS.ProcessEnv }> {
+): Promise<{
+  executable: string;
+  manifest: string;
+  env: NodeJS.ProcessEnv;
+  rocmTarget?: string;
+}> {
   const rocmTarget =
     options.backend === "rocm" ? await probeRocmTarget(options) : undefined;
   const runtime = await ensureNativeInferenceRuntime({
@@ -56,6 +61,7 @@ export async function prepareNativeInferenceLaunch(
   return {
     executable,
     manifest: runtime.manifest,
+    ...(rocmTarget ? { rocmTarget } : {}),
     env: {
       PATH: [
         ...runtime.pathDirectories.map(runtimeEnvironmentPath),

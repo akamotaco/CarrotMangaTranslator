@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { PNG } from "pngjs";
 import { expect, it, vi } from "vitest";
 import {
+  QWEN_TURBO_SIGMAS,
   buildQwenNativeSettings,
   shouldKeepQwenWeightsOnGpu,
 } from "../src/main/inpainting/qwenNativeSettings";
@@ -29,6 +30,7 @@ it("reuses the native context and copies RGB and RGBA before freeing each result
     opt_set_bool: () => 0,
     opt_set_int: () => 0,
     opt_set_float: () => 0,
+    opt_set_floats: vi.fn(() => 0),
     opt_set_string: () => 0,
     opt_set_loras: () => 0,
     opt_free: vi.fn(),
@@ -69,6 +71,7 @@ it("reuses the native context and copies RGB and RGBA before freeing each result
             height: 1,
             prompt: "restore",
             "sample.guidance.txt_cfg": 2.5,
+            ...(id === "rgba" ? { "sample.sigmas": [1.0, 0.5, 0.0] } : {}),
           },
           references: [input, input],
           lora: { path: "adapter", multiplier: 0.65, is_high_noise: false },
@@ -95,6 +98,13 @@ it("reuses the native context and copies RGB and RGBA before freeing each result
     expect(api.result_free).toHaveBeenCalledTimes(3);
     expect(api.tensor_free).toHaveBeenCalledTimes(6);
     expect(api.opt_free).toHaveBeenCalledTimes(4);
+    expect(api.opt_set_floats).toHaveBeenCalledTimes(1);
+    expect(api.opt_set_floats).toHaveBeenCalledWith(
+      expect.anything(),
+      "sample.sigmas",
+      new Float32Array([1.0, 0.5, 0.0]),
+      3,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -139,5 +149,28 @@ it("keeps Qwen weights on GPU for >=20 GiB boards and falls back to CPU offload 
     params_backend: "*=cpu",
     max_vram: "3.5",
     enable_mmap: true,
+  });
+
+  const strixTurbo = buildQwenNativeSettings({
+    models,
+    imagePath: "in.png",
+    stencilPath: "mask.png",
+    size: { width: 512, height: 512 },
+    encoderDevice: "ROCm0",
+    device: "ROCm0",
+    keepWeightsOnGpu: true,
+    turboGguf: true,
+  });
+  expect(strixTurbo.context).toMatchObject({
+    params_backend: "*=ROCm0",
+    enable_mmap: false,
+    model_args: "qwen_image_2_1_prefix_cache=on",
+    conditioning_cache_size: 16,
+  });
+  expect(strixTurbo.generation).toMatchObject({
+    "sample.steps": 8,
+    "sample.guidance.txt_cfg": 1.0,
+    "sample.method": "euler",
+    "sample.sigmas": QWEN_TURBO_SIGMAS,
   });
 });

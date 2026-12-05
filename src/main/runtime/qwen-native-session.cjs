@@ -5,7 +5,7 @@ const { dirname } = require("node:path");
 const { createInterface } = require("node:readline");
 const koffi = require(process.env.CARROT_QWEN_KOFFI || "koffi");
 const { PNG } = require(process.env.CARROT_QWEN_PNG || "pngjs");
-/** @typedef {Record<string, string | boolean | number>} Options */
+/** @typedef {Record<string, string | boolean | number | number[]>} Options */
 /** @typedef {{width:number, height:number}} Size */
 /** @typedef {{path:string, multiplier:number, is_high_noise:boolean}} Lora */
 /** @typedef {ReturnType<typeof bindLibrary>} Api */
@@ -28,6 +28,7 @@ function bindLibrary(path) {
       "int sd_opt_set_string(void *, const char *, const char *)",
       "int sd_opt_set_int(void *, const char *, int64_t)",
       "int sd_opt_set_float(void *, const char *, double)",
+      "int sd_opt_set_floats(void *, const char *, float *, size_t)",
       "int sd_opt_set_tensors(void *, const char *, void **, size_t)",
       "int sd_opt_set_loras(void *, const char *, sd_lora_t *, size_t)",
       "int sd_ctx_create(void *, _Out_ void **)",
@@ -73,12 +74,18 @@ function withOptions(api, create, fields, operation) {
   if (!options) throw new Error("Could not allocate Qwen options");
   try {
     for (const [key, value] of Object.entries(fields)) {
+      if (Array.isArray(value)) {
+        const floats = new Float32Array(value);
+        check(api, api.opt_set_floats(options, key, floats, floats.length));
+        continue;
+      }
       const set =
         typeof value === "string"
           ? api.opt_set_string
           : typeof value === "boolean"
             ? api.opt_set_bool
-            : key === "sample.guidance.txt_cfg"
+            : key === "sample.guidance.txt_cfg" ||
+                key === "sample.guidance.img_cfg"
               ? api.opt_set_float
               : api.opt_set_int;
       check(api, set(options, key, value));

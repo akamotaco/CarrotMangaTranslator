@@ -48,6 +48,7 @@ type Launch = QwenSessionLaunch & {
   models: QwenReferenceModels;
   control?: QwenControlLaunch;
   adapter?: { directory: string; name: string; strength: number };
+  turboGguf?: boolean;
 };
 
 export class QwenImageWorker {
@@ -66,6 +67,7 @@ export class QwenImageWorker {
         launch.adapter,
         launch.platformGpu?.device,
         launch.platformGpu?.totalMemoryMiB,
+        launch.turboGguf,
       );
   }
 

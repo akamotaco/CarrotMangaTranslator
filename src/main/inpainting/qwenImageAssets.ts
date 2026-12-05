@@ -75,8 +75,23 @@ type ModelAsset = {
   sha256: string;
 };
 
+const turboGgufAsset = {
+  repo: "unsloth/Qwen-Image-2.1-Turbo-GGUF",
+  revision: "bd53e520a64472adaff780da0b2f2d7eb1605e30",
+  file: "qwen-image-2.1-turbo-Q8_0.gguf",
+  bytes: 7_640_860_480,
+  sha256: "399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712",
+} as const;
+
 export function ensureQwenImageModels(options: DownloadOptions) {
   return downloadModels({ ...files, prior: controlFiles.prior }, options);
+}
+
+export function ensureQwenStrixHaloModels(options: DownloadOptions) {
+  return downloadModels(
+    { ...files, diffusion: turboGgufAsset, prior: controlFiles.prior },
+    options,
+  );
 }
 
 export function ensureQwenControlModels(options: DownloadOptions) {

@@ -19,6 +19,7 @@ import {
   ensureQwenControlModels,
   ensureQwenTurboModel,
   ensureQwenImageModels,
+  ensureQwenStrixHaloModels,
 } from "./qwenImageAssets";
 import {
   qwenKoffiPath,
@@ -86,10 +87,7 @@ export async function acquireQwenInpaintingEngine(options: Options) {
       const runRootDir = join(root, "tmp", "runtime", "qwen-image-inpainting");
       options.onProgress?.({
         progressText: "Qwen Image 2.1",
-        detail:
-          "control" in launch
-            ? "Qwen Image 2.1 Fun ControlNet Union"
-            : (adapter?.name ?? "Qwen Image 2.1 base"),
+        detail: describeQwenEngineMode(launch),
         progressMode: "log-only",
       });
       return {
@@ -188,7 +186,10 @@ async function prepareWorker(
           options.computeGpuIndex,
           options.signal,
         );
-  const models = await ensureQwenImageModels({ modelDir, ...download });
+  const turboGguf = backend === "rocm" && launch.rocmTarget === "gfx1151";
+  const models = await (turboGguf
+    ? ensureQwenStrixHaloModels
+    : ensureQwenImageModels)({ modelDir, ...download });
   return {
     ...nativeSessionRuntime(
       launch.executable,
@@ -197,8 +198,18 @@ async function prepareWorker(
     ),
     models,
     platformGpu,
-    adapter: verifiedAdapter(modelDir),
+    turboGguf,
+    adapter: turboGguf ? undefined : verifiedAdapter(modelDir),
   };
+}
+
+function describeQwenEngineMode(
+  launch: Awaited<ReturnType<typeof prepareWorker>>,
+) {
+  if ("control" in launch) return "Qwen Image 2.1 Fun ControlNet Union";
+  if ("turboGguf" in launch && launch.turboGguf)
+    return "Qwen Image 2.1 Turbo (Strix Halo gfx1151)";
+  return launch.adapter?.name ?? "Qwen Image 2.1 base";
 }
 
 function nativeSessionRuntime(

@@ -67,6 +67,7 @@ export class QwenNativeReference extends QwenSubstrate {
     private readonly adapter?: Adapter,
     private readonly device?: string,
     private readonly totalMemoryMiB?: number,
+    private readonly turboGguf = false,
   ) {
     super(models.prior);
   }
@@ -131,6 +132,7 @@ export class QwenNativeReference extends QwenSubstrate {
           this.encodersOnCpu,
           this.totalMemoryMiB,
         ),
+        turboGguf: this.turboGguf,
       });
       const file = request.input + ".native.json";
       await writeFile(file, JSON.stringify({ ...settings, output }), {
