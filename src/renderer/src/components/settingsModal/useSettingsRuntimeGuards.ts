@@ -1,5 +1,6 @@
 import React from "react";
 import type {
+  AmdRocmTarget,
   AppSettings,
   RuntimeGpuVendor,
   FluxBackend,
@@ -34,6 +35,7 @@ export type SettingsRuntimeGuards = {
   gpuMemoryMb: number | null;
   computeCapability?: number | null;
   rtxGeneration?: number | null;
+  llamaRocmTarget?: AmdRocmTarget | null;
   intel?: IntelGpuSupport;
   usesAmdHardware: boolean;
   usesNvidiaHardware: boolean;
@@ -85,6 +87,7 @@ export function useSettingsRuntimeGuards({
     computeCapability:
       initialSettings.runtimeHardware?.computeCapability ?? null,
     rtxGeneration: initialSettings.runtimeHardware?.rtxGeneration ?? null,
+    llamaRocmTarget: initialSettings.runtimeHardware?.llamaRocmTarget ?? null,
     ...runtime,
     isLlamaRuntimeOptionDisabled: (profile) =>
       controlsBusy ||

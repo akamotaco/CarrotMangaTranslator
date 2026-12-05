@@ -87,6 +87,7 @@ describe("selected inpainting model routing", () => {
         appPaths,
         model: "qwen-image-2.1",
         fluxBackend: "vulkan-native",
+        qwenMode: "turbo",
         computeGpuIndex: 1,
         signal,
       },
@@ -95,6 +96,7 @@ describe("selected inpainting model routing", () => {
     expect(qwen.acquire).toHaveBeenCalledWith(
       expect.objectContaining({
         fluxBackend: "vulkan-native",
+        qwenMode: "turbo",
         computeGpuIndex: 1,
       }),
     );

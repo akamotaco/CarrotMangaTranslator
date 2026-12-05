@@ -184,6 +184,10 @@ function normalizeInpaintingSettings(
       stored.fluxMode === "light" || stored.fluxMode === "normal"
         ? stored.fluxMode
         : (fallback.fluxMode ?? "normal"),
+    qwenMode:
+      stored.qwenMode === "turbo" || stored.qwenMode === "standard"
+        ? stored.qwenMode
+        : (fallback.qwenMode ?? "standard"),
     koharuBackend: resolveStoredKoharuInpaintingBackend(inpainting, defaults),
     allowUnsafeLowMemoryFlux: resolveBoolean(
       stored.allowUnsafeLowMemoryFlux,

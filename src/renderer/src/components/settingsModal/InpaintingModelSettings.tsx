@@ -3,7 +3,10 @@ import React from "react";
 import { ControlTooltip } from "../ui/ControlTooltip";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { InpaintingModel } from "../../../../shared/settingsTypes";
+import type {
+  InpaintingModel,
+  QwenMode,
+} from "../../../../shared/settingsTypes";
 import { INPAINTING_MODEL_OPTIONS } from "../settingsOptions";
 import { CheckboxField } from "../ui/CheckboxField";
 import { Button } from "../ui/Button";
@@ -13,6 +16,7 @@ export type InpaintingModelSettingsProps = {
   clearTestState: () => void;
   controlsBusy: boolean;
   inpaintingModel: InpaintingModel;
+  qwenMode?: QwenMode;
   setAllowUnsafeLowMemoryFlux: React.Dispatch<React.SetStateAction<boolean>>;
   setInpaintingModel: React.Dispatch<React.SetStateAction<InpaintingModel>>;
   unifiedMemoryMb: number | null;
@@ -50,6 +54,7 @@ function InpaintingModelButton({
   controlsBusy,
   inpaintingModel,
   option,
+  qwenMode,
   setAllowUnsafeLowMemoryFlux,
   setInpaintingModel,
   unifiedMemoryMb,
@@ -62,8 +67,15 @@ function InpaintingModelButton({
   option: (typeof INPAINTING_MODEL_OPTIONS)[number];
 }): React.JSX.Element {
   const { t } = useTranslation("components");
+  const isQwenTurbo = option.id === "qwen-image-2.1" && qwenMode === "turbo";
+  const labelKey = isQwenTurbo
+    ? "settings.options.inpaintingModels.qwenTurbo.label"
+    : option.labelKey;
+  const descriptionKey = isQwenTurbo
+    ? "settings.options.inpaintingModels.qwenTurbo.description"
+    : option.descriptionKey;
   return (
-    <ControlTooltip floating content={t(option.descriptionKey)}>
+    <ControlTooltip floating content={t(descriptionKey)}>
       <Button
         type="button"
         className={`settings-preset-button ${inpaintingModel === option.id ? "active" : ""}`}
@@ -94,7 +106,7 @@ function InpaintingModelButton({
         }}
         variant="bare"
       >
-        {t(option.labelKey)}
+        {t(labelKey)}
       </Button>
     </ControlTooltip>
   );

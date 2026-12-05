@@ -2,7 +2,10 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveNativeRocmGpuSupport } from "../settings/fluxZludaSupport";
 import { release } from "node:os";
-import type { FluxBackend } from "../../shared/inpaintingSettingsTypes";
+import type {
+  FluxBackend,
+  QwenMode,
+} from "../../shared/inpaintingSettingsTypes";
 import { normalizeNvidiaGpuUuid } from "../../shared/gpuSettings";
 import type { AppPaths } from "../appPaths";
 import { detectBestGpuInfo, queryNvidiaGpuInfo } from "../gpuInfo";
@@ -41,6 +44,7 @@ const pool = new LeasedIdleResourcePool<InpaintingEngine>({
 type Options = {
   appPaths: AppPaths;
   fluxBackend?: FluxBackend;
+  qwenMode?: QwenMode;
   computeGpuIndex?: number;
   signal?: AbortSignal;
   onProgress?: (event: InpaintingRuntimeProgress) => void;
@@ -62,6 +66,7 @@ export async function acquireQwenInpaintingEngine(options: Options) {
     JSON.stringify([
       modelDir,
       backend,
+      options.qwenMode ?? "auto",
       gpuUuid ?? options.computeGpuIndex ?? 0,
     ]),
     async () => {
@@ -72,13 +77,14 @@ export async function acquireQwenInpaintingEngine(options: Options) {
         gpu?.computeCapability,
       );
       const { models, adapter } = launch;
+      const progressLabel = qwenProgressLabel(launch);
       const worker = new QwenImageWorker({
         ...launch,
         models,
         gpuUuid: gpuUuid ?? undefined,
         status: (status) =>
           options.onProgress?.({
-            progressText: "Qwen Image 2.1",
+            progressText: progressLabel,
             detail: gpuProgress[status],
             progressMode: "log-only",
           }),
@@ -86,7 +92,7 @@ export async function acquireQwenInpaintingEngine(options: Options) {
       });
       const runRootDir = join(root, "tmp", "runtime", "qwen-image-inpainting");
       options.onProgress?.({
-        progressText: "Qwen Image 2.1",
+        progressText: progressLabel,
         detail: describeQwenEngineMode(launch),
         progressMode: "log-only",
       });
@@ -186,10 +192,8 @@ async function prepareWorker(
           options.computeGpuIndex,
           options.signal,
         );
-  const turboGguf = backend === "rocm" && launch.rocmTarget === "gfx1151";
-  const models = await (turboGguf
-    ? ensureQwenStrixHaloModels
-    : ensureQwenImageModels)({ modelDir, ...download });
+  const turboGguf = resolveQwenTurboGguf(options.qwenMode, backend, launch.rocmTarget);
+  const models = await (turboGguf ? ensureQwenStrixHaloModels : ensureQwenImageModels)({ modelDir, ...download });
   return {
     ...nativeSessionRuntime(
       launch.executable,
@@ -198,9 +202,26 @@ async function prepareWorker(
     ),
     models,
     platformGpu,
+    rocmTarget: launch.rocmTarget,
     turboGguf,
     adapter: turboGguf ? undefined : verifiedAdapter(modelDir),
   };
+}
+
+function resolveQwenTurboGguf(
+  qwenMode: QwenMode | undefined,
+  backend: QwenNativeBackend | "cuda",
+  rocmTarget: string | null | undefined,
+) {
+  if (qwenMode === "turbo") return true;
+  if (qwenMode === "standard") return false;
+  return backend === "rocm" && rocmTarget === "gfx1151";
+}
+
+function qwenProgressLabel(launch: Awaited<ReturnType<typeof prepareWorker>>) {
+  return "turboGguf" in launch && launch.turboGguf
+    ? "Qwen Image 2.1 Turbo"
+    : "Qwen Image 2.1";
 }
 
 function describeQwenEngineMode(
@@ -208,7 +229,9 @@ function describeQwenEngineMode(
 ) {
   if ("control" in launch) return "Qwen Image 2.1 Fun ControlNet Union";
   if ("turboGguf" in launch && launch.turboGguf)
-    return "Qwen Image 2.1 Turbo (Strix Halo gfx1151)";
+    return launch.rocmTarget === "gfx1151"
+      ? "Qwen Image 2.1 Turbo (Strix Halo gfx1151)"
+      : "Qwen Image 2.1 Turbo";
   return launch.adapter?.name ?? "Qwen Image 2.1 base";
 }
 

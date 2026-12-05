@@ -21,6 +21,7 @@ import type {
   OcrGpuBackend,
   OcrPipeline,
   OcrQualityMode,
+  QwenMode,
   UiLocale,
   WheelZoomSensitivityPercent,
 } from "../../../../shared/settingsTypes";
@@ -137,6 +138,7 @@ export type SettingsFormValues = {
   inpaintingModel: InpaintingModel;
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
+  qwenMode: QwenMode;
   allowUnsafeLowMemoryFlux: boolean;
   bubbleLayoutPaddingRatio: number;
   maxTokens: string;
@@ -298,6 +300,7 @@ function resolveHardwareFormValues(
   | "inpaintingModel"
   | "fluxBackend"
   | "fluxMode"
+  | "qwenMode"
   | "allowUnsafeLowMemoryFlux"
   | "bubbleLayoutPaddingRatio"
 > {
@@ -316,11 +319,20 @@ function resolveHardwareFormValues(
         settings.runtimeHardware?.gpuVendor === "amd",
         settings.runtimeHardware?.gpuMemoryMb,
       ),
+    qwenMode: resolveInitialQwenMode(inpainting, settings.runtimeHardware),
     allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux === true,
     bubbleLayoutPaddingRatio:
       inpainting.bubbleLayoutPaddingRatio ??
       DEFAULT_BUBBLE_LAYOUT_PADDING_RATIO,
   };
+}
+
+function resolveInitialQwenMode(
+  inpainting: NonNullable<AppSettings["inpainting"]>,
+  hardware: AppSettings["runtimeHardware"],
+): QwenMode {
+  if (inpainting.qwenMode) return inpainting.qwenMode;
+  return hardware?.llamaRocmTarget === "gfx1151" ? "turbo" : "standard";
 }
 
 function resolveGpuFormValues(

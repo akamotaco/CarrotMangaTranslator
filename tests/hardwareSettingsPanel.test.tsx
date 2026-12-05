@@ -34,7 +34,11 @@ import {
   FluxBackendSettings,
   QwenBackendSettings,
 } from "../src/renderer/src/components/settingsModal/FluxBackendSettings";
-import type { FluxBackend } from "../src/shared/inpaintingSettingsTypes";
+import { InpaintingModelSettings } from "../src/renderer/src/components/settingsModal/InpaintingModelSettings";
+import type {
+  FluxBackend,
+  QwenMode,
+} from "../src/shared/inpaintingSettingsTypes";
 
 afterEach(() => {
   cleanup();
@@ -755,3 +759,110 @@ it.each([
     }
   },
 );
+
+it("exposes Qwen Image 2.1 Turbo mode toggle and updates the model option label", () => {
+  const clearTestState = vi.fn();
+  function Fixture() {
+    const [qwenMode, setQwenMode] = React.useState<QwenMode>("turbo");
+    const [fluxBackend, setFluxBackend] =
+      React.useState<FluxBackend>("rocm-native");
+    return (
+      <>
+        <InpaintingModelSettings
+          allowUnsafeLowMemoryFlux={false}
+          clearTestState={clearTestState}
+          controlsBusy={false}
+          inpaintingModel="qwen-image-2.1"
+          qwenMode={qwenMode}
+          setAllowUnsafeLowMemoryFlux={vi.fn()}
+          setInpaintingModel={vi.fn()}
+          unifiedMemoryMb={null}
+          usesAppleHardware={false}
+          usesNvidiaHardware={false}
+          usesAmdHardware
+        />
+        <InpaintingSettingsSection
+          allowUnsafeLowMemoryFlux={false}
+          clearTestState={clearTestState}
+          computeGpuIndex={null}
+          controlsBusy={false}
+          fluxBackend={fluxBackend}
+          fluxMode="normal"
+          qwenMode={qwenMode}
+          graphicsGpuPreference="high-performance"
+          inpaintingModel="qwen-image-2.1"
+          isFluxBackendOptionDisabled={() => false}
+          ocrDevice="gpu"
+          ocrGpuBackend="rocm-transformers"
+          ocrPipeline="hayai"
+          ocrQualityMode="full"
+          setAllowUnsafeLowMemoryFlux={vi.fn()}
+          setComputeGpuIndex={vi.fn()}
+          setFluxBackend={setFluxBackend}
+          setFluxMode={vi.fn()}
+          setQwenMode={setQwenMode}
+          setGraphicsGpuPreference={vi.fn()}
+          setInpaintingModel={vi.fn()}
+          setOcrDevice={vi.fn()}
+          setOcrGpuBackend={vi.fn()}
+          setOcrPipeline={vi.fn()}
+          setOcrQualityMode={vi.fn()}
+          supportsQwenRocm
+          usesAmdHardware
+          usesAppleHardware={false}
+          usesAmdOcrContext
+          usesNvidiaHardware={false}
+          usesNvidiaOcrContext={false}
+          unifiedMemoryMb={null}
+        />
+      </>
+    );
+  }
+  render(<Fixture />);
+  expect(
+    screen.getByRole("button", { name: "Qwen Image 2.1 Turbo" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("radio", { name: "Turbo" }).getAttribute("aria-checked"),
+  ).toBe("true");
+
+  fireEvent.click(screen.getByRole("radio", { name: "표준" }));
+  expect(clearTestState).toHaveBeenCalledOnce();
+  expect(screen.getByRole("button", { name: "Qwen Image 2.1" })).toBeTruthy();
+  expect(
+    screen.getByRole("radio", { name: "표준" }).getAttribute("aria-checked"),
+  ).toBe("true");
+});
+
+it("recommends Qwen Turbo mode on AMD Strix Halo (gfx1151)", () => {
+  expect(
+    resolveHardwareRecommendation({
+      gpuMemoryMb: 96 * 1024,
+      llamaRocmTarget: "gfx1151",
+      supportsQwenRocm: true,
+      supportsOcrRocm: true,
+      unifiedMemoryMb: null,
+      usesAmdHardware: true,
+      usesAppleHardware: false,
+      usesNvidiaHardware: false,
+    }),
+  ).toMatchObject({
+    fluxBackend: "rocm-native",
+    inpaintingModel: "qwen-image-2.1",
+    qwenMode: "turbo",
+  });
+  expect(
+    resolveHardwareRecommendation({
+      gpuMemoryMb: 16 * 1024,
+      llamaRocmTarget: "gfx110X",
+      supportsQwenRocm: true,
+      supportsOcrRocm: true,
+      unifiedMemoryMb: null,
+      usesAmdHardware: true,
+      usesAppleHardware: false,
+      usesNvidiaHardware: false,
+    }),
+  ).toMatchObject({
+    qwenMode: "standard",
+  });
+});

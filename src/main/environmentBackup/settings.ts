@@ -86,6 +86,7 @@ export function portableSettings(
     ...clean.inpainting,
     fluxBackend: defaults.inpainting?.fluxBackend,
     fluxMode: defaults.inpainting?.fluxMode,
+    qwenMode: defaults.inpainting?.qwenMode,
     koharuBackend: defaults.inpainting?.koharuBackend,
     allowUnsafeLowMemoryFlux: false,
   };

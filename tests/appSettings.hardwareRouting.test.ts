@@ -66,6 +66,31 @@ describeWindows("app settings helpers: GPU and OCR hardware routing", () => {
       },
     );
     expect(defaults.inpainting?.fluxBackend).toBe("rocm-native");
+    expect(defaults.inpainting?.qwenMode).toBe("standard");
+    const strixDefaults = resolveDefaultAppSettings(
+      {},
+      {
+        name: "AMD Radeon(TM) 8060S Graphics",
+        memoryMb: 98304,
+        vendor: "amd",
+        rtxGeneration: null,
+        computeCapability: null,
+        rocmTarget: "gfx1151",
+        supportsRocm: true,
+        supportsVulkan: true,
+      },
+    );
+    expect(strixDefaults.inpainting?.qwenMode).toBe("turbo");
+    expect(
+      parseStoredAppSettings(
+        JSON.stringify({ inpainting: { qwenMode: "standard" } }),
+        strixDefaults,
+      ).inpainting?.qwenMode,
+    ).toBe("standard");
+    expect(
+      parseStoredAppSettings(JSON.stringify({ inpainting: {} }), strixDefaults)
+        .inpainting?.qwenMode,
+    ).toBe("turbo");
     for (const backend of ["vulkan-native", "vulkan", "vk"]) {
       const stored = parseStoredAppSettings(
         JSON.stringify({

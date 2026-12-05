@@ -25,9 +25,12 @@ export function HardwareStatusSummary(
   const modelOption = INPAINTING_MODEL_OPTIONS.find(
     (option) => option.id === props.inpaintingModel,
   );
-  const modelLabel = modelOption
-    ? t(modelOption.labelKey)
-    : props.inpaintingModel;
+  const modelLabel =
+    props.inpaintingModel === "qwen-image-2.1" && props.qwenMode === "turbo"
+      ? t("settings.options.inpaintingModels.qwenTurbo.label")
+      : modelOption
+        ? t(modelOption.labelKey)
+        : props.inpaintingModel;
   const computeRouteLabel =
     props.computeGpuIndex === null
       ? t("settings.hardware.computeRouteAuto")
@@ -97,13 +100,28 @@ function hardwareRecommendationMatches(
     props.ocrDevice === recommendation.ocrDevice &&
     props.ocrGpuBackend === recommendation.ocrGpuBackend &&
     props.ocrQualityMode === recommendation.ocrQualityMode &&
-    props.inpaintingModel === recommendation.inpaintingModel &&
-    (props.inpaintingModel !== "qwen-image-2.1" ||
-      props.fluxBackend === recommendation.fluxBackend) &&
-    (props.inpaintingModel !== "flux-klein" ||
-      (props.fluxBackend === recommendation.fluxBackend &&
-        props.fluxMode === recommendation.fluxMode))
+    inpaintingRecommendationMatches(props, recommendation)
   );
+}
+
+function inpaintingRecommendationMatches(
+  props: HardwareSettingsPanelProps,
+  recommendation: HardwareRecommendation,
+): boolean {
+  if (props.inpaintingModel !== recommendation.inpaintingModel) return false;
+  if (props.inpaintingModel === "qwen-image-2.1") {
+    return (
+      props.fluxBackend === recommendation.fluxBackend &&
+      (props.qwenMode ?? "standard") === recommendation.qwenMode
+    );
+  }
+  if (props.inpaintingModel === "flux-klein") {
+    return (
+      props.fluxBackend === recommendation.fluxBackend &&
+      props.fluxMode === recommendation.fluxMode
+    );
+  }
+  return true;
 }
 
 function applyHardwareRecommendation(
@@ -119,6 +137,7 @@ function applyHardwareRecommendation(
   props.setInpaintingModel(recommendation.inpaintingModel);
   props.setFluxBackend(recommendation.fluxBackend);
   props.setFluxMode(recommendation.fluxMode);
+  props.setQwenMode?.(recommendation.qwenMode);
   props.setAllowUnsafeLowMemoryFlux(false);
 }
 

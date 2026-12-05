@@ -2260,6 +2260,10 @@
           "label": "Qwen Image 2.1",
           "description": "Remove lettering with NVIDIA CUDA, AMD ROCm, Intel or AMD Vulkan, or Apple Silicon Metal (macOS 26+)."
         },
+        "qwenTurbo": {
+          "label": "Qwen Image 2.1 Turbo",
+          "description": "Remove lettering faster using the 8-step Qwen Image 2.1 Turbo Q8_0 model."
+        },
         "aot": {
           "label": "AOT minimum",
           "description": "The lightest Koharu AOT inpainting model."
@@ -2548,6 +2552,11 @@
       "fluxModeNormal": "Normal",
       "fluxModeLight": "Lightweight",
       "qwenBackend": "Qwen backend",
+      "qwenMode": "Qwen inpainting mode",
+      "qwenModeStandard": "Standard",
+      "qwenModeStandardTooltip": "Run the 40-step base Qwen Image 2.1 Q8_0 model.",
+      "qwenModeTurbo": "Turbo",
+      "qwenModeTurboTooltip": "Run the fast 8-step Qwen Image 2.1 Turbo Q8_0 model.",
       "fluxBackend": "Flux inpainting backend",
       "inpaintingModel": "Inpainting model",
       "amdOcrExperimental": "AMD GPU OCR is experimental. If it fails, you can switch only OCR to the CPU.",

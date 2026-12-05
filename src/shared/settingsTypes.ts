@@ -4,6 +4,7 @@ import type {
   FluxMode,
   InpaintingModel,
   KoharuInpaintingBackend,
+  QwenMode,
 } from "./inpaintingSettingsTypes";
 import type { BlockFormatDefaults } from "./blockFormat";
 import type { CodexReasoningEffort } from "./codexSettings";
@@ -23,6 +24,7 @@ export type {
   FluxMode,
   InpaintingModel,
   KoharuInpaintingBackend,
+  QwenMode,
 } from "./inpaintingSettingsTypes";
 export type {
   BlockFormatDefaults,
@@ -234,6 +236,7 @@ type InpaintingSettings = {
   model?: InpaintingModel;
   fluxBackend?: FluxBackend;
   fluxMode?: FluxMode;
+  qwenMode?: QwenMode;
   koharuBackend?: KoharuInpaintingBackend;
   /** Explicit Alpha opt-in for Flux Metal below the recommended 16 GiB. */
   allowUnsafeLowMemoryFlux?: boolean;

@@ -1,4 +1,5 @@
 export type FluxMode = "normal" | "light";
+export type QwenMode = "standard" | "turbo";
 
 export type FluxBackend =
   | "cuda-native"

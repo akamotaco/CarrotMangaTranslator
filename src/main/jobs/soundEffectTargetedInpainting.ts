@@ -133,6 +133,7 @@ async function prepareInpaintingEngine(
       model,
       fluxBackend: inpainting.fluxBackend,
       fluxMode: inpainting.fluxMode,
+      qwenMode: inpainting.qwenMode,
       koharuBackend: inpainting.koharuBackend,
       computeGpuIndex: settings.hardware?.computeGpuIndex,
       allowUnsafeLowMemoryFlux: inpainting.allowUnsafeLowMemoryFlux ?? false,

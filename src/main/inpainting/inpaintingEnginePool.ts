@@ -6,6 +6,7 @@ import type {
   FluxMode,
   InpaintingModel,
   KoharuInpaintingBackend,
+  QwenMode,
 } from "../../shared/inpaintingSettingsTypes";
 import type {
   InpaintingEngine,
@@ -64,6 +65,7 @@ export async function acquireInpaintingEngine(
     model: InpaintingModel;
     fluxBackend?: FluxBackend;
     fluxMode?: FluxMode;
+    qwenMode?: QwenMode;
     koharuBackend?: KoharuInpaintingBackend;
     computeGpuIndex?: number;
     allowUnsafeLowMemoryFlux?: boolean;
@@ -146,6 +148,7 @@ async function switchToQwenEngine(
   {
     appPaths,
     fluxBackend,
+    qwenMode,
     signal,
     onProgress,
   }: Parameters<typeof acquireInpaintingEngine>[0],
@@ -162,6 +165,7 @@ async function switchToQwenEngine(
   const lease = await qwen.acquire({
     appPaths,
     fluxBackend,
+    qwenMode,
     computeGpuIndex,
     signal,
     onProgress,

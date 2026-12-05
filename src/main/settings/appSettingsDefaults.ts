@@ -317,6 +317,7 @@ function resolveDefaultInpaintingSettings(
       resolveDefaultInpaintingModel(hardwareDefaults, gpu),
     ),
     fluxMode: hardwareDefaults.fluxMode,
+    qwenMode: hardwareDefaults.qwenMode ?? "standard",
     fluxBackend: resolveFluxBackend(
       env.MANGA_TRANSLATOR_FLUX_BACKEND ?? env.MGT_FLUX_BACKEND,
       hardwareDefaults.fluxBackend,

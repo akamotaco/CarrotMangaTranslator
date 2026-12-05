@@ -2,6 +2,7 @@ import type { IntelGpuSupport } from "../../../../shared/intelHardware";
 import type React from "react";
 import type { GraphicsGpuPreference } from "../../../../shared/gpuSettings";
 import type {
+  AmdRocmTarget,
   FluxBackend,
   FluxMode,
   InpaintingModel,
@@ -9,6 +10,7 @@ import type {
   OcrGpuBackend,
   OcrPipeline,
   OcrQualityMode,
+  QwenMode,
 } from "../../../../shared/settingsTypes";
 
 export type HardwareSettingsPanelProps = {
@@ -28,8 +30,10 @@ export type HardwareSettingsPanelProps = {
   gpuMemoryMb?: number | null;
   computeCapability?: number | null;
   rtxGeneration?: number | null;
+  llamaRocmTarget?: AmdRocmTarget | null;
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
+  qwenMode?: QwenMode;
   graphicsGpuPreference: GraphicsGpuPreference;
   inpaintingModel: InpaintingModel;
   isFluxBackendOptionDisabled: (backend: FluxBackend) => boolean;
@@ -39,6 +43,7 @@ export type HardwareSettingsPanelProps = {
   ocrQualityMode: OcrQualityMode;
   setFluxBackend: React.Dispatch<React.SetStateAction<FluxBackend>>;
   setFluxMode: React.Dispatch<React.SetStateAction<FluxMode>>;
+  setQwenMode?: React.Dispatch<React.SetStateAction<QwenMode>>;
   setGraphicsGpuPreference: React.Dispatch<
     React.SetStateAction<GraphicsGpuPreference>
   >;

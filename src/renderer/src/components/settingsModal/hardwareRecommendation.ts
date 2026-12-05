@@ -10,12 +10,14 @@ import {
   resolveDefaultFluxNvidiaBackend,
 } from "../../../../shared/fluxHardwarePolicy";
 import type {
+  AmdRocmTarget,
   FluxBackend,
   FluxMode,
   InpaintingModel,
   OcrDevice,
   OcrGpuBackend,
   OcrQualityMode,
+  QwenMode,
 } from "../../../../shared/settingsTypes";
 
 export type HardwareRecommendationInput = {
@@ -29,6 +31,7 @@ export type HardwareRecommendationInput = {
   usesSm75Hardware?: boolean;
   computeCapability?: number | null;
   rtxGeneration?: number | null;
+  llamaRocmTarget?: AmdRocmTarget | null;
   supportsOcrRocm?: boolean;
   supportsFluxZluda?: boolean;
   supportsQwenRocm?: boolean;
@@ -37,6 +40,7 @@ export type HardwareRecommendationInput = {
 export type HardwareRecommendation = {
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
+  qwenMode: QwenMode;
   graphicsGpuPreference: GraphicsGpuPreference;
   inpaintingModel: InpaintingModel;
   ocrDevice: OcrDevice;
@@ -50,6 +54,7 @@ export function resolveHardwareRecommendation(
   if (props.intel)
     return {
       ...resolveIntelModelSettings(props.intel.vulkan, props.gpuMemoryMb),
+      qwenMode: "standard",
       graphicsGpuPreference: "auto",
       ocrDevice: "cpu",
       ocrGpuBackend: props.intel.hayaiXpu ? "xpu" : "cuda",
@@ -59,6 +64,7 @@ export function resolveHardwareRecommendation(
     return {
       fluxBackend: "metal-native",
       fluxMode: "normal",
+      qwenMode: "standard",
       graphicsGpuPreference: "auto",
       inpaintingModel:
         (props.unifiedMemoryMb ?? 0) < 16 * 1024
@@ -98,6 +104,7 @@ export function resolveHardwareRecommendation(
   return {
     fluxBackend: "cpu-native",
     fluxMode: "normal",
+    qwenMode: "standard",
     graphicsGpuPreference: "auto",
     inpaintingModel: "aot-inpainting",
     ocrDevice: "cpu",
@@ -115,6 +122,10 @@ function createGpuRecommendation(
   return {
     fluxBackend,
     fluxMode: resolveDefaultFluxMode(props.usesAmdHardware, props.gpuMemoryMb),
+    qwenMode:
+      props.usesAmdHardware && props.llamaRocmTarget === "gfx1151"
+        ? "turbo"
+        : "standard",
     graphicsGpuPreference: "high-performance",
     inpaintingModel:
       fluxBackend === "cpu-native"

@@ -16,6 +16,7 @@ import type {
   OcrGpuBackend,
   OcrPipeline,
   OcrQualityMode,
+  QwenMode,
   UiLocale,
   WheelZoomSensitivityPercent,
 } from "../../../shared/settingsTypes";
@@ -111,6 +112,7 @@ type BuildSettingsFromFormInput = {
   inpaintingModel: InpaintingModel;
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
+  qwenMode?: QwenMode;
   allowUnsafeLowMemoryFlux: boolean;
   bubbleLayoutPaddingRatio: number;
   keybindings: KeybindingOverrides;
@@ -179,15 +181,7 @@ export function buildSettingsFromForm(
       locale: input.uiLocale,
       wheelZoomSensitivityPercent: input.wheelZoomSensitivityPercent,
     },
-    inpainting: {
-      ...input.initialSettings.inpainting,
-      model: input.inpaintingModel,
-      fluxBackend: input.fluxBackend,
-      fluxMode: input.fluxMode,
-      allowUnsafeLowMemoryFlux: input.allowUnsafeLowMemoryFlux,
-      bubbleLayoutPaddingRatio: input.bubbleLayoutPaddingRatio,
-      koharuBackend: input.initialSettings.inpainting?.koharuBackend ?? "auto",
-    },
+    inpainting: buildInpaintingSettings(input),
     keybindings: input.keybindings,
     blockFormatDefaults: input.blockFormatDefaults,
     blockStylePresetGroups:
@@ -198,6 +192,20 @@ export function buildSettingsFromForm(
     generationLimits: input.generationLimits,
     maxTokens: input.maxTokens,
     ctx: input.ctx,
+  };
+}
+
+function buildInpaintingSettings(input: BuildSettingsFromFormInput) {
+  const initial = input.initialSettings.inpainting;
+  return {
+    ...initial,
+    model: input.inpaintingModel,
+    fluxBackend: input.fluxBackend,
+    fluxMode: input.fluxMode,
+    qwenMode: input.qwenMode ?? initial?.qwenMode ?? "standard",
+    allowUnsafeLowMemoryFlux: input.allowUnsafeLowMemoryFlux,
+    bubbleLayoutPaddingRatio: input.bubbleLayoutPaddingRatio,
+    koharuBackend: initial?.koharuBackend ?? "auto",
   };
 }
 

@@ -2260,6 +2260,10 @@
           "label": "Qwen Image 2.1",
           "description": "NVIDIA CUDA、AMD ROCm、Intel・AMD Vulkan、Apple Silicon Metal（macOS 26以降）で選択範囲の原文を除去します。"
         },
+        "qwenTurbo": {
+          "label": "Qwen Image 2.1 Turbo",
+          "description": "8ステップのQwen Image 2.1 Turbo Q8_0モデルで選択範囲の原文を高速に除去します。"
+        },
         "aot": {
           "label": "AOT 最小",
           "description": "最も軽量なKoharu AOTインペインティングです。"
@@ -2548,6 +2552,11 @@
       "fluxModeNormal": "通常",
       "fluxModeLight": "軽量",
       "qwenBackend": "Qwen 実行バックエンド",
+      "qwenMode": "Qwenインペインティングモード",
+      "qwenModeStandard": "標準",
+      "qwenModeStandardTooltip": "40ステップの標準Qwen Image 2.1 Q8_0モデルで実行します。",
+      "qwenModeTurbo": "Turbo",
+      "qwenModeTurboTooltip": "8ステップの高速なQwen Image 2.1 Turbo Q8_0モデルで実行します。",
       "fluxBackend": "Fluxインペインティングのバックエンド",
       "inpaintingModel": "インペインティングモデル",
       "amdOcrExperimental": "AMD GPU OCRは実験機能です。失敗した場合はOCRだけをCPUに切り替えられます。",

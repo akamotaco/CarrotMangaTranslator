@@ -117,6 +117,7 @@ function executionSettingsDiagnostic(settings: AppSettings) {
       model: inpainting.model,
       fluxBackend: inpainting.fluxBackend,
       fluxMode: inpainting.fluxMode,
+      qwenMode: inpainting.qwenMode,
       koharuBackend: inpainting.koharuBackend,
     },
   };

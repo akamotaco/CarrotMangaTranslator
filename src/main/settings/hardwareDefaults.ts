@@ -14,6 +14,7 @@ import type {
   OcrGpuBackend,
   OcrPipeline,
   OcrQualityMode,
+  QwenMode,
 } from "../../shared/settingsTypes";
 import type { DetectedGpuInfo } from "../gpuInfo";
 import {
@@ -52,6 +53,7 @@ export type HardwareDefaults = {
   llamaRocmTarget?: AmdRocmTarget;
   fluxBackend: FluxBackend;
   fluxMode: FluxMode;
+  qwenMode?: QwenMode;
   inpaintingModel?: InpaintingModel;
 };
 
@@ -202,6 +204,7 @@ function resolveHardwareBaseDefaults(
     ...(llamaRocmTarget ? { llamaRocmTarget } : {}),
     fluxBackend: resolveHardwareFluxBackend(info),
     fluxMode: resolveDefaultFluxMode(info?.vendor === "amd", info?.memoryMb),
+    ...(llamaRocmTarget === "gfx1151" ? { qwenMode: "turbo" as const } : {}),
   };
 }
 

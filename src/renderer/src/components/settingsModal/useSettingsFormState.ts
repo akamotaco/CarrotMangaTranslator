@@ -139,6 +139,7 @@ function useSettingsFormSetters(
       setInpaintingModel: createFormFieldDispatch(setValues, "inpaintingModel"),
       setFluxBackend: createFormFieldDispatch(setValues, "fluxBackend"),
       setFluxMode: createFormFieldDispatch(setValues, "fluxMode"),
+      setQwenMode: createFormFieldDispatch(setValues, "qwenMode"),
       setAllowUnsafeLowMemoryFlux: createFormFieldDispatch(
         setValues,
         "allowUnsafeLowMemoryFlux",
@@ -404,15 +405,9 @@ function createFormFieldDispatch<K extends keyof SettingsFormValues>(
   setValues: React.Dispatch<React.SetStateAction<SettingsFormValues>>,
   key: K,
 ): FieldSetter<K> {
-  return (next) => {
+  return (next) =>
     setValues((current) => ({
       ...current,
-      [key]:
-        typeof next === "function"
-          ? (next as (value: SettingsFormValues[K]) => SettingsFormValues[K])(
-              current[key],
-            )
-          : next,
+      [key]: resolveStateAction(next, current[key]),
     }));
-  };
 }

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type {
   FluxBackend,
   InpaintingModel,
+  QwenMode,
 } from "../../../../shared/settingsTypes";
 import { FLUX_BACKEND_OPTIONS } from "../settingsOptions";
 import { FluxHardwareContextNote } from "./HardwareContextNotes";
@@ -187,8 +188,10 @@ export function QwenBackendSettings({
   usesAmdHardware,
   intel,
   fluxBackend,
+  qwenMode,
   supportsQwenRocm,
   setFluxBackend,
+  setQwenMode,
   clearTestState,
   controlsBusy,
 }: Pick<
@@ -201,7 +204,10 @@ export function QwenBackendSettings({
   | "setFluxBackend"
   | "clearTestState"
   | "controlsBusy"
->) {
+> & {
+  qwenMode?: QwenMode;
+  setQwenMode?: React.Dispatch<React.SetStateAction<QwenMode>>;
+}) {
   const { t } = useTranslation("components");
   const backends = usesAppleHardware
     ? ["metal-native"]
@@ -223,16 +229,64 @@ export function QwenBackendSettings({
       ? "vulkan-native"
       : options[0].id;
   return (
+    <div className="settings-subsection-stack">
+      <div className="settings-field-stack">
+        <span>{t("settings.hardware.qwenBackend")}</span>
+        <SegmentedControl
+          ariaLabel={t("settings.hardware.qwenBackend")}
+          options={options}
+          value={current}
+          disabled={controlsBusy}
+          onChange={(backend) => {
+            clearTestState();
+            setFluxBackend(backend);
+          }}
+        />
+      </div>
+      <QwenModeSettings
+        qwenMode={qwenMode}
+        setQwenMode={setQwenMode}
+        clearTestState={clearTestState}
+        controlsBusy={controlsBusy}
+      />
+    </div>
+  );
+}
+
+function QwenModeSettings({
+  qwenMode,
+  setQwenMode,
+  clearTestState,
+  controlsBusy,
+}: {
+  qwenMode?: QwenMode;
+  setQwenMode?: React.Dispatch<React.SetStateAction<QwenMode>>;
+  clearTestState: () => void;
+  controlsBusy: boolean;
+}) {
+  const { t } = useTranslation("components");
+  return (
     <div className="settings-field-stack">
-      <span>{t("settings.hardware.qwenBackend")}</span>
+      <span>{t("settings.hardware.qwenMode")}</span>
       <SegmentedControl
-        ariaLabel={t("settings.hardware.qwenBackend")}
-        options={options}
-        value={current}
+        ariaLabel={t("settings.hardware.qwenMode")}
+        options={[
+          {
+            id: "standard",
+            label: t("settings.hardware.qwenModeStandard"),
+            tooltip: t("settings.hardware.qwenModeStandardTooltip"),
+          },
+          {
+            id: "turbo",
+            label: t("settings.hardware.qwenModeTurbo"),
+            tooltip: t("settings.hardware.qwenModeTurboTooltip"),
+          },
+        ]}
+        value={qwenMode ?? "standard"}
         disabled={controlsBusy}
-        onChange={(backend) => {
+        onChange={(mode) => {
           clearTestState();
-          setFluxBackend(backend);
+          setQwenMode?.(mode);
         }}
       />
     </div>
