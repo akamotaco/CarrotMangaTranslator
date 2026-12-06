@@ -230,7 +230,7 @@ function mergeFluxRegionMask(
     sourceRect: bboxToPixelRect(block.bbox, options.page),
     width: options.width,
   });
-  protectSelectedRegion(options, block, plan);
+  protectSelectedRegion(options, block, plan, regionMask, bubbleMask);
   const { compositeMask, featherPx: compositeFeatherPx, modelMask } = plan;
   context.usesKoharuTypographyComposite ||= plan.usesTypographySegmentation;
   const bounds = modelMask.bounds;
@@ -280,6 +280,8 @@ function protectSelectedRegion(
   options: PatternMaskOptions,
   block: MangaPage["blocks"][number],
   plan: ReturnType<typeof resolvePatternFluxCompositePlan>,
+  regionMask: InpaintingWindowMask,
+  bubbleMask: InpaintingWindowMask | null,
 ) {
   const dialogueStrokes =
     options.bitmap &&
@@ -290,7 +292,12 @@ function protectSelectedRegion(
     block.bubbleLayout?.origin === "detected"
       ? { bitmap: options.bitmap, model: plan.modelMask }
       : undefined;
-  protectUnselectedFluxPlan(plan, { ...options, dialogueStrokes });
+  protectUnselectedFluxPlan(plan, {
+    ...options,
+    dialogueStrokes,
+    fallbackRegionMask: regionMask,
+    fallbackConstraint: bubbleMask ? regionMask : null,
+  });
 }
 function resolveFluxRegionMask({
   options,

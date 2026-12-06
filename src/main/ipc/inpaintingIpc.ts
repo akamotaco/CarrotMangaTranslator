@@ -20,7 +20,11 @@ import type {
   StartInpaintingResult,
 } from "../../shared/inpaintingTypes";
 import { sampleImageColor } from "../inpainting";
-import { disposeCachedInpaintingEngines } from "../inpainting/inpaintingEnginePool";
+import {
+  disposeCachedInpaintingEngines,
+  isKeepModelsResidentEnabled,
+  setKeepModelsResidentPreference,
+} from "../inpainting/inpaintingEnginePool";
 import type { InpaintingRevisionStore } from "../inpainting/inpaintingRevisionStore";
 import { prepareInpaintingRevertRevision } from "../inpainting/inpaintingRevisionPreparation";
 import { startInpaintingJob } from "../jobs/inpaintingJobs";
@@ -90,6 +94,12 @@ function registerInpaintingJobIpc(context: IpcContext): void {
         resources: [{ kind: "model-runtime", scope: "*", access: "write" }],
       });
       try {
+        const settings = await getAppSettings(context.appPaths);
+        const keepResident = settings.inpainting?.keepLoadedUntilExit === true;
+        setKeepModelsResidentPreference(keepResident);
+        if (isKeepModelsResidentEnabled() || keepResident) {
+          return { disposed: false };
+        }
         return {
           disposed: await disposeCachedInpaintingEngines("renderer-exit"),
         };

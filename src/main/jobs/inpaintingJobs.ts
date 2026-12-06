@@ -321,10 +321,11 @@ async function finishInpaintingJob(
     try {
       await state.inpaintingEngineLease?.release();
     } finally {
+      const keepResident =
+        state.keepBubbleLayoutResident === true ||
+        context.executionSettings?.inpainting?.keepLoadedUntilExit === true;
       await disposeBubbleLayoutSessions(
-        runtime,
-        context.jobs.get(id)?.resources,
-        state.bubbleLayoutRunner,
+        runtime, context.jobs.get(id)?.resources, state.bubbleLayoutRunner, keepResident,
       );
     }
   }
@@ -332,16 +333,12 @@ async function finishInpaintingJob(
 
 async function disposeBubbleLayoutSessions(
   runtime: InpaintingJobRuntime,
-  resources:
-    | readonly import("../../shared/appActivityTypes").AppActivityResource[]
-    | undefined,
+  resources: readonly import("../../shared/appActivityTypes").AppActivityResource[] | undefined,
   runner: InpaintingJobState["bubbleLayoutRunner"],
+  keepResident: boolean,
 ): Promise<void> {
   try {
-    if (
-      resources &&
-      !resources.some((resource) => resource.kind === "model-runtime")
-    )
+    if (keepResident || (resources && !resources.some((r) => r.kind === "model-runtime")))
       return;
     await runtime.disposeBubbleLayoutSessions?.();
   } catch (error) {

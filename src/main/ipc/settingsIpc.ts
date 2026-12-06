@@ -43,8 +43,9 @@ import {
 } from "./codexAccountIpc";
 import { registerSettingsFilePickers } from "./settingsFilePickerIpc";
 import {
-  disposeCachedInpaintingEngines,
-  isInpaintingKeepResidentActive,
+  disposeAllResidentModels,
+  isKeepModelsResidentEnabled,
+  setKeepModelsResidentPreference,
 } from "../inpainting/inpaintingEnginePool";
 
 export type SettingsIpcDependencies = {
@@ -109,7 +110,11 @@ function registerSettingsReadWriteIpc(context: IpcContext): void {
   );
   trustedHandleContract(context, settingsIpcContracts.getSettings, async () => {
     try {
-      return maskAppSettingsSecrets(await getAppSettings(context.appPaths));
+      const settings = await getAppSettings(context.appPaths);
+      setKeepModelsResidentPreference(
+        settings.inpainting?.keepLoadedUntilExit === true,
+      );
+      return maskAppSettingsSecrets(settings);
     } catch (error) {
       if (isSettingsSecretDecryptionError(error))
         throw new Error(SETTINGS_CREDENTIALS_UNAVAILABLE, { cause: error });
@@ -134,14 +139,14 @@ function registerSettingsReadWriteIpc(context: IpcContext): void {
     context,
     settingsIpcContracts.saveSettings,
     async (_event, settings: unknown) => {
+      const previousKeepLoaded = await isKeepResidentEnabled(context);
       const saved = await saveAppSettings(
         parseIpcPayload(AppSettingsSchema, settings, "설정 저장"),
       );
-      if (
-        !saved.inpainting?.keepLoadedUntilExit &&
-        isInpaintingKeepResidentActive()
-      ) {
-        await disposeCachedInpaintingEngines("settings-changed");
+      const nextKeepLoaded = saved.inpainting?.keepLoadedUntilExit === true;
+      setKeepModelsResidentPreference(nextKeepLoaded);
+      if (!nextKeepLoaded && previousKeepLoaded) {
+        await disposeAllResidentModels("settings-changed");
       }
       broadcastUiLocale(setMainLocale(saved.ui?.locale));
       return maskAppSettingsSecrets(saved);
@@ -151,17 +156,27 @@ function registerSettingsReadWriteIpc(context: IpcContext): void {
     context,
     settingsIpcContracts.resetSettings,
     async () => {
+      const previousKeepLoaded = await isKeepResidentEnabled(context);
       const reset = await resetAppSettings();
-      if (
-        !reset.inpainting?.keepLoadedUntilExit &&
-        isInpaintingKeepResidentActive()
-      ) {
-        await disposeCachedInpaintingEngines("settings-reset");
+      const nextKeepLoaded = reset.inpainting?.keepLoadedUntilExit === true;
+      setKeepModelsResidentPreference(nextKeepLoaded);
+      if (!nextKeepLoaded && previousKeepLoaded) {
+        await disposeAllResidentModels("settings-reset");
       }
       broadcastUiLocale(setMainLocale(reset.ui?.locale));
       return maskAppSettingsSecrets(reset);
     },
   );
+}
+
+async function isKeepResidentEnabled(context: IpcContext): Promise<boolean> {
+  if (isKeepModelsResidentEnabled()) return true;
+  try {
+    const current = await getAppSettings(context.appPaths);
+    return current.inpainting?.keepLoadedUntilExit === true;
+  } catch (_error) {
+    return false;
+  }
 }
 
 function registerSettingsModelOperations(

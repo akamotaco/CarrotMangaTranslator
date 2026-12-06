@@ -23,6 +23,7 @@ export type InpaintingJobState = {
   inpaintingEngineLease: InpaintingEngineLease | null;
   bubbleLayoutRunner: BubbleLayoutRunner | null;
   bubbleLayoutPostprocess: BubbleLayoutPostprocessConfig | null;
+  keepBubbleLayoutResident?: boolean;
   pagesChanged: number;
   pagesIncomplete: number;
   blocksErased: number;

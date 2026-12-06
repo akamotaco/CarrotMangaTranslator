@@ -59,9 +59,48 @@ const defaultDependencies: InpaintingEnginePoolDependencies = {
 };
 export const FLUX_RECOMMENDED_UNIFIED_MEMORY_MB = 16 * 1024;
 let keepResidentActive = false;
+let keepResidentPreference = false;
+const residentCompanionDisposers = new Set<
+  (reason: string) => Promise<boolean>
+>();
 
 export function isInpaintingKeepResidentActive(): boolean {
   return keepResidentActive;
+}
+
+export function isKeepModelsResidentEnabled(): boolean {
+  return keepResidentActive || keepResidentPreference;
+}
+
+export function setKeepModelsResidentPreference(enabled: boolean): void {
+  keepResidentPreference = enabled;
+}
+
+export function registerResidentCompanionDisposer(
+  dispose: (reason: string) => Promise<boolean>,
+): void {
+  residentCompanionDisposers.add(dispose);
+}
+
+export async function disposeAllResidentModels(
+  reason: string,
+): Promise<boolean> {
+  keepResidentPreference = false;
+  const settled = await Promise.allSettled([
+    disposeCachedInpaintingEngines(reason),
+    ...[...residentCompanionDisposers].map((dispose) => dispose(reason)),
+  ]);
+  const errors = settled.flatMap((result) =>
+    result.status === "rejected" ? [result.reason] : [],
+  );
+  if (errors.length)
+    throw new AggregateError(
+      errors,
+      "Resident model cleanup did not complete.",
+    );
+  return settled.some(
+    (result) => result.status === "fulfilled" && result.value,
+  );
 }
 
 export async function acquireInpaintingEngine(

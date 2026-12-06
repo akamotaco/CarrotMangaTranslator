@@ -13,6 +13,7 @@ import type {
   KoharuExecutionProvider,
 } from "./contracts";
 import { disposeCudaLayout } from "./cudaDetector";
+import { disposeRocmLayout } from "./rocmDetector";
 import { disposeKoharuWasmInferenceWorker } from "./wasmWorkerClient";
 import type { DirectMlDeviceRequest } from "../runtimeSupport/directMlAdapterPolicy";
 import { queryWindowsDirectMlAdapter } from "../runtimeSupport/windowsDirectMlAdapter";
@@ -110,6 +111,7 @@ export async function disposeCachedKoharuLayoutSessions(): Promise<boolean> {
     disposeCachedNativeKoharuLayoutSessions(),
     nativeLayoutProcess.dispose(),
     disposeCudaLayout(),
+    disposeRocmLayout(),
     disposeKoharuWasmInferenceWorker(),
   ]);
   const errors = settled.flatMap((result) =>

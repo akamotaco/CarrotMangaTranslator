@@ -13,7 +13,10 @@ export type SparseLayoutTransfer = {
   width: number;
   height: number;
   path: string;
-} & ({ phase: "prepare"; bitmap: Uint8Array } | { phase: "decode" });
+} & (
+  | { phase: "prepare"; bitmap: Uint8Array }
+  | { phase: "decode"; executionProvider?: "cuda" | "rocm" }
+);
 
 serveInference(
   async (
@@ -64,7 +67,7 @@ serveInference(
     return {
       imageWidth: width,
       imageHeight: height,
-      executionProvider: "cuda",
+      executionProvider: request.executionProvider ?? "cuda",
       detections,
     };
   },

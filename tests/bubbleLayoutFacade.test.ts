@@ -534,6 +534,79 @@ describe("production bubble layout failure fallback", () => {
 
     expect(result.patches).toEqual([]);
   });
+
+  it("prepares Qwen contextual text during preparePages on CPU so runPage does not reload KoharuLayout", async () => {
+    const files = await createPageFiles();
+    const page = {
+      ...makePage(files.original, files.cleaned),
+      width: 200,
+      height: 200,
+    };
+    await writeFile(
+      files.original,
+      makeRasterPng(200, 200, [255, 255, 255, 255]),
+    );
+    page.blocks[0].bbox = { x: 78, y: 78, w: 30, h: 30 };
+    page.blocks[0].bboxSpace = "pixels";
+    const text = (box: number[], score: number) => ({
+      labelId: 0,
+      label: "text",
+      score,
+      box,
+      mask: { width: 64, height: 64, logits: new Float32Array(4096).fill(4) },
+    });
+    bubbleRuntimeMocks.ensureKoharuLayoutAssets.mockResolvedValue({
+      modelPath: "test.onnx",
+    });
+    bubbleRuntimeMocks.detectKoharuPageLayout.mockImplementation(
+      async ({ originalCrop }) => {
+        if (!originalCrop) {
+          return {
+            imageWidth: 200,
+            imageHeight: 200,
+            executionProvider: "cpu",
+            detections: [text([83, 83, 99, 101], 0.32)],
+          };
+        }
+        const { width, height } = originalCrop.getSize();
+        const offset = Math.round(93 - width / 2);
+        return {
+          imageWidth: width,
+          imageHeight: height,
+          executionProvider: "cpu",
+          detections: [
+            text([81 - offset, 81 - offset, 104 - offset, 103 - offset], 0.8),
+          ],
+        };
+      },
+    );
+    const { createProductionBubbleLayoutRunner } =
+      await import("../src/main/bubbleLayout/bubbleLayoutFacade");
+    const runner = createProductionBubbleLayoutRunner({
+      dataRoot: files.root,
+      prepareQwenContext: true,
+    });
+    const signal = new AbortController().signal;
+    await runner.preparePages?.([page], signal);
+    const callsAfterPrepare =
+      bubbleRuntimeMocks.detectKoharuPageLayout.mock.calls.length;
+    expect(callsAfterPrepare).toBeGreaterThan(1);
+
+    const result = await runner.runPage({
+      imagePath: files.original,
+      page,
+      paddingRatio: 0,
+      policy: "balanced",
+      sourceEraseMask: true,
+      includeTypographySegmentation: "qwen-print",
+      signal,
+    });
+    expect(result.typographySegmentation?.contextualText?.size).toBe(1);
+    expect(bubbleRuntimeMocks.detectKoharuPageLayout).toHaveBeenCalledTimes(
+      callsAfterPrepare,
+    );
+    await runner.dispose?.();
+  });
 });
 
 async function createPageFiles(): Promise<{

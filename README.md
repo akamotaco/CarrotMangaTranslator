@@ -161,13 +161,14 @@ Codex·Claude·Grok 실행 파일은 새 설치 패키지에 포함하지 않습
 | **인페인팅 모델 상주 토글**               | **설정 → 이미지 → 기본 원문 제거**에서 **작업 완료 후 바로 언로드**와 **프로세스 종료 시 언로드(메모리 상주)**를 스위치로 전환 가능 (Qwen · FLUX · LaMa/AOT 공통)                                                                                                                                                             |
 | **대형 모델 VRAM 직로딩 (RAM 경유 제거)** | 시스템 RAM `mmap` / CPU 파라미터 오프로드를 제거해 VRAM에 직접 적재: Qwen Image 2.1(`params_backend: "*=ROCm0"`, `enable_mmap: false`, VRAM ≥ 20 GiB), 로컬 Gemma ROCm(`--load-mode none`), Hunyuan OCR GPU(`--load-mode none`), FLUX Klein ROCm(`--no-offload-to-cpu`, VRAM ≥ 16 GiB)                                        |
 | **HayaiOCR ROCm 가속 및 GPU 워커 공유**   | `gfx1151` ROCm 지원, 16 GiB 이상 VRAM에서 자동 `batch_size=32` 적용. 페이지·배치·영역 OCR과 폰트 자동 맞춤(C18)이 하나의 상주 GPU 워커를 공유해 중복 콜드 스타트 제거                                                                                                                                                         |
-| **KoharuLayout CPU 스레드 최적화**        | 물리 코어 기준 최대 16스레드 활용(Strix Halo 16코어 최적화; DirectML은 1920px 그래프에서 34~36 GiB RAM 커밋 폭증이 발생해 제외)                                                                                                                                                                                               |
-| **로컬 텍스트 번역 서버 지원**            | `ja-ko-vn` 등 텍스트 전용 OpenAI 호환 로컬 서버용 single-turn 텍스트 번역 전송 지원                                                                                                                                                                                                                                           |
+| **KoharuLayout ROCm GPU 가속**            | `gfx1151`에서 기존 HayaiOCR PyTorch ROCm 런타임으로 핀된 `1920×1920` ONNX 그래프를 GPU에서 직접 실행(희소 쿼리 마스크 투영, `maskIoU=1.00000` 일치, VRAM `2.08 GiB`, DirectML 35 GiB RAM 폭증 회피). CPU 폴백 시에도 물리 16코어 및 세션 재사용 적용                                                                          |
+| **로컬 텍스트 번역 서버 지원**            | `ja-ko-vn` 등 텍스트 전용 OpenAI 호환 로컬 서버용 single-turn 텍스트 번역 전송 지원(일반 페이지·영역 번역·효과음 번역 모두 이미지 미전송)                                                                                                                                                                                     |
+| **64비트 Windows AMD VRAM 감지**          | 레지스트리 `HardwareInformation.qwMemorySize`를 함께 읽어 32비트 WMI 4 GiB 상한 우회(Strix Halo 96 GiB 정확 인식 → FLUX/Gemma CPU 오프로드 방지)                                                                                                                                                                              |
 
 - **실측 참고 (Strix Halo `gfx1151`):**
   - **Qwen Image 2.1 Turbo Q8_0**: `320×320` cold `13.60s` → **`8.59s`** (-37%), `768×1024` warm `45.77s` → **`40.53s`** (-11.5%), VRAM `13.38 GiB` / 시스템 RAM `0 MiB` (기존 Base 40스텝 `608×1536` `352s` 대비 대폭 단축).
   - **HayaiOCR ROCm (32 크롭, warm)**: `batch_size=8` `0.632s` → `batch_size=32` **`0.379s`** (`1.67×`, 결과 100% 일치) + 워커 공유로 챕터당 약 `15~30s` 중복 콜드 스타트 제거.
-  - **KoharuLayout (`1920×1920` ONNX CPU)**: 8스레드 `10.5~11.4s` → 16스레드 **`8.7~9.1s`** (약 20% 단축).
+  - **KoharuLayout (`1920×1920`)**: CPU ONNX 16스레드 `11.2~12.6s` → **PyTorch ROCm GPU warm `4.16s`** (`3.0×`, VRAM `2.08 GiB`, 15/15 검출·`maskIoU=1.00000` 일치).
 
 ## 원고 가져오기와 보관함
 

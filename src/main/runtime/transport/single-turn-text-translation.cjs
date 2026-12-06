@@ -7,10 +7,16 @@
  */
 
 const { isOpenAIApiProvider } = require("../simple-page-model-config.cjs");
-const { resolveRequestModelName } = require("../simple-page-request-summary.cjs");
+const {
+  buildRequestSummary,
+  resolveRequestModelName,
+} = require("../simple-page-request-summary.cjs");
 const {
   buildFixedBlockOverlayPayload,
 } = require("../semantic-ocr/fixed-block-translation.cjs");
+const {
+  SOUND_EFFECT_TRANSLATION_CONTRACT_VERSION,
+} = require("../semantic-ocr/sound-effect-translation.cjs");
 const {
   omitGlossaryTermsFromPromptText,
 } = require("../prompts/glossary-omission.cjs");
@@ -128,6 +134,40 @@ function buildSingleTurnRequestBody(options, sourceText, glossary) {
 /**
  * @param {ModelServer} server
  * @param {SingleTurnOptions} options
+ * @param {string} sourceText
+ * @param {string} glossary
+ * @param {RequestSummary} requestSummary
+ * @param {number} requestStartedAt
+ */
+function sendSingleTurnCompletion(
+  server,
+  options,
+  sourceText,
+  glossary,
+  requestSummary,
+  requestStartedAt,
+) {
+  const requestBody = buildSingleTurnRequestBody(options, sourceText, glossary);
+  return runWithApiKeyRetry(options, async (apiKey) => {
+    const response = await sendChatCompletion(
+      server,
+      options,
+      requestBody,
+      requestSummary,
+      apiKey,
+    );
+    return readChatCompletionResult(
+      response,
+      options,
+      requestSummary,
+      requestStartedAt,
+    );
+  });
+}
+
+/**
+ * @param {ModelServer} server
+ * @param {SingleTurnOptions} options
  * @param {PlannedBlock} block
  * @param {string} glossary
  * @param {RequestSummary} requestSummary
@@ -145,42 +185,25 @@ async function translateSingleBlock(
     block.jp,
     options.glossaryOmissionTerms,
   ).trim();
+  const textRole = /** @type {"ordinary" | "sound"} */ (
+    block.soundCandidate ? "sound" : "ordinary"
+  );
   if (!sourceText) {
     return {
-      item: {
-        blockId: block.blockId,
-        ko: "",
-        textRole: /** @type {"ordinary" | "sound"} */ (
-          block.soundCandidate ? "sound" : "ordinary"
-        ),
-      },
+      item: { blockId: block.blockId, ko: "", textRole },
       rawResponse: { blockId: block.blockId, skipped: true },
     };
   }
-  const requestBody = buildSingleTurnRequestBody(options, sourceText, glossary);
-  const result = await runWithApiKeyRetry(options, async (apiKey) => {
-    const response = await sendChatCompletion(
-      server,
-      options,
-      requestBody,
-      requestSummary,
-      apiKey,
-    );
-    return readChatCompletionResult(
-      response,
-      options,
-      requestSummary,
-      requestStartedAt,
-    );
-  });
+  const result = await sendSingleTurnCompletion(
+    server,
+    options,
+    sourceText,
+    glossary,
+    requestSummary,
+    requestStartedAt,
+  );
   return {
-    item: {
-      blockId: block.blockId,
-      ko: String(result.outputText ?? "").trim(),
-      textRole: /** @type {"ordinary" | "sound"} */ (
-        block.soundCandidate ? "sound" : "ordinary"
-      ),
-    },
+    item: { blockId: block.blockId, ko: String(result.outputText ?? "").trim(), textRole },
     rawResponse: {
       blockId: block.blockId,
       sourceText,
@@ -243,13 +266,150 @@ async function requestSingleTurnFixedBlockTranslation(
   requestSummary.singleTurnGlossaryCount = glossary
     ? glossary.split(",").length
     : 0;
+  const payload = formatSingleTurnOverlayOutput(plan, items, options);
   return {
     requestBody: requestSummary,
     rawResponse: {
-      mode: "single-turn-text",
+      mode: options.regionCropMode
+        ? "single-turn-text-region"
+        : "single-turn-text",
       blocks: rawResponses,
     },
-    outputText: JSON.stringify(buildFixedBlockOverlayPayload(plan, { items })),
+    outputText: JSON.stringify(payload),
+  };
+}
+
+/**
+ * @param {Parameters<typeof buildFixedBlockOverlayPayload>[0]} plan
+ * @param {Array<{ blockId: string; ko: string; textRole: "ordinary" | "sound" }>} items
+ * @param {SingleTurnOptions} options
+ */
+function formatSingleTurnOverlayOutput(plan, items, options) {
+  const payload = buildFixedBlockOverlayPayload(plan, { items });
+  if (!options.regionCropMode) return payload;
+  return collapseToRegionSingleItemPayload(payload.items);
+}
+
+/** @param {Array<Record<string, unknown>>} items */
+function collapseToRegionSingleItemPayload(items) {
+  const translated = items.filter((entry) => String(entry.ko ?? "").trim());
+  if (translated.length === 0) return { item: null };
+  if (translated.length === 1) return { item: translated[0] };
+  const first = translated[0];
+  const verticalCount = translated.filter(
+    (entry) => entry.direction === "vertical",
+  ).length;
+  return {
+    item: {
+      ...first,
+      candidateIds: translated.flatMap((entry) =>
+        Array.isArray(entry.candidateIds) ? entry.candidateIds : [],
+      ),
+      x1: Math.min(...translated.map((entry) => Number(entry.x1))),
+      y1: Math.min(...translated.map((entry) => Number(entry.y1))),
+      x2: Math.max(...translated.map((entry) => Number(entry.x2))),
+      y2: Math.max(...translated.map((entry) => Number(entry.y2))),
+      jp: translated.map((entry) => String(entry.jp ?? "")).filter(Boolean).join("\n"),
+      ko: translated.map((entry) => String(entry.ko ?? "")).filter(Boolean).join("\n"),
+      direction:
+        verticalCount * 2 >= translated.length ? "vertical" : "horizontal",
+    },
+  };
+}
+
+/** @param {SingleTurnOptions} options */
+function readSoundEffectSingleTurnTarget(options) {
+  const regions = Array.isArray(options.soundEffectTranslationRegions)
+    ? options.soundEffectTranslationRegions
+    : [];
+  const target = asRecord(regions[0]) ?? {};
+  const regionId = String(target.regionId ?? "").trim();
+  const sourceText = omitGlossaryTermsFromPromptText(
+    String(target.recognizedText ?? "").trim(),
+    options.glossaryOmissionTerms,
+  ).trim();
+  const rawConfidence = Number(target.detectorConfidence);
+  const confidence =
+    Number.isFinite(rawConfidence) && rawConfidence > 0
+      ? Math.min(1, Math.max(0.5, rawConfidence))
+      : 0.8;
+  return { regionId, sourceText, confidence };
+}
+
+/**
+ * @param {ModelServer} server
+ * @param {SingleTurnOptions} options
+ * @param {number} requestStartedAt
+ */
+async function requestSingleTurnSoundEffectTranslation(
+  server,
+  options,
+  requestStartedAt,
+) {
+  const { regionId, sourceText, confidence } =
+    readSoundEffectSingleTurnTarget(options);
+  const requestSummary = buildRequestSummary(server, options, [], "", "");
+  const glossary = buildSingleTurnGlossarySystemMessage(options);
+  Object.assign(requestSummary, {
+    singleTurnTextTranslation: true,
+    singleTurnGlossaryCount: glossary ? glossary.split(",").length : 0,
+    soundEffectTranslationContractVersion:
+      SOUND_EFFECT_TRANSLATION_CONTRACT_VERSION,
+    soundEffectTranslationRegionIds: regionId ? [regionId] : [],
+  });
+  const uncertainItem = {
+    regionId,
+    verdict: /** @type {"uncertain"} */ ("uncertain"),
+    confirmedSource: "",
+    translation: "",
+    confidence: 0,
+  };
+  if (!sourceText || !/[\p{L}\p{N}]/u.test(sourceText)) {
+    return buildSoundEffectSingleTurnResult(
+      requestSummary,
+      { mode: "single-turn-text-sfx", skipped: true },
+      uncertainItem,
+    );
+  }
+  const result = await sendSingleTurnCompletion(
+    server,
+    options,
+    sourceText,
+    glossary,
+    requestSummary,
+    requestStartedAt,
+  );
+  const translatedText = String(result.outputText ?? "").trim();
+  return buildSoundEffectSingleTurnResult(
+    requestSummary,
+    {
+      mode: "single-turn-text-sfx",
+      sourceText,
+      outputText: result.outputText,
+      rawResponse: result.rawResponse,
+    },
+    translatedText
+      ? {
+          regionId,
+          verdict: "sound",
+          confirmedSource: sourceText,
+          translation: translatedText,
+          confidence,
+        }
+      : uncertainItem,
+  );
+}
+
+/**
+ * @param {RequestSummary} requestSummary
+ * @param {Record<string, unknown>} rawResponse
+ * @param {{ regionId: string; verdict: "sound" | "uncertain"; confirmedSource: string; translation: string; confidence: number }} item
+ */
+function buildSoundEffectSingleTurnResult(requestSummary, rawResponse, item) {
+  return {
+    requestBody: requestSummary,
+    rawResponse,
+    outputText: JSON.stringify({ items: [item] }),
   };
 }
 
@@ -259,4 +419,5 @@ module.exports = {
   buildSingleTurnRequestBody,
   isSingleTurnTextTranslator,
   requestSingleTurnFixedBlockTranslation,
+  requestSingleTurnSoundEffectTranslation,
 };

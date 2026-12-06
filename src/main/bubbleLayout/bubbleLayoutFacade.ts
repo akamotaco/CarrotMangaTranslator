@@ -62,12 +62,16 @@ export function createProductionBubbleLayoutRunner(
             page,
             signal,
           );
-          return options.prepareQwenContext &&
-            detection.executionProvider === "cuda"
+          // Run contextual text refinement while the KoharuLayout session is still
+          // warm (before disposeCachedKoharuLayoutSessions tears it down), so CPU
+          // providers do not spawn a second cold utility process during erase.
+          return options.prepareQwenContext
             ? prepareCudaContext(page, detection, options, signal)
             : detection;
         },
-        disposeCachedKoharuLayoutSessions,
+        options.keepLoadedUntilExit
+          ? async () => false
+          : disposeCachedKoharuLayoutSessions,
         onProgress,
       );
     },

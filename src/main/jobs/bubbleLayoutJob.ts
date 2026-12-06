@@ -48,6 +48,7 @@ export function bubbleLayoutJobOptions(
     dataRoot,
     decodeFallback,
     directMl: layoutDeviceRequest(settings.hardware, settings.ocr),
+    keepLoadedUntilExit: settings.inpainting?.keepLoadedUntilExit === true,
   };
 }
 

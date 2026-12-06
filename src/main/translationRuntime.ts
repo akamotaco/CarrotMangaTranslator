@@ -2,7 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   disposeCachedInpaintingEngines,
-  isInpaintingKeepResidentActive,
+  isKeepModelsResidentEnabled,
+  registerResidentCompanionDisposer,
 } from "./inpainting/inpaintingEnginePool";
 import {
   createTranslationRuntimePort,
@@ -21,12 +22,15 @@ import type { HayaiRegionManifest } from "./textDetection/hayaiRegionGeometry";
 import type { SoundEffectReviewRegion } from "../shared/soundEffectReview";
 import { disposeCachedKoharuLayoutSessions } from "./bubbleLayout/session";
 import { startHayaiRecognitionSession } from "./pipeline/hayaiRecognitionSession";
-import { disposeCachedHayaiWorkers } from "./pipeline/hayaiWorkerPool";
+import {
+  configureHayaiWorkerResidency,
+  disposeCachedHayaiWorkers,
+} from "./pipeline/hayaiWorkerPool";
 import type { TranslationOptions } from "./appSettings";
 
 const gpuMemoryCoordinator: GpuMemoryCoordinator = {
   releaseIdleResources: async (reason) => {
-    if (isInpaintingKeepResidentActive()) return false;
+    if (isKeepModelsResidentEnabled()) return false;
     const settled = await Promise.allSettled([
       disposeCachedInpaintingEngines(reason),
       ...(reason === "gemma-start" ? [disposeCachedHayaiWorkers(reason)] : []),
@@ -68,8 +72,10 @@ const hayaiRegionPrepass: HayaiOcrRegionPrepassPort = {
         attachEffectReviewRegions(result, prepared.manifest, options.outputDir),
     };
   },
-  releaseDetectorResources: async (_reason) =>
-    disposeCachedKoharuLayoutSessions(),
+  releaseDetectorResources: async (_reason) => {
+    if (isKeepModelsResidentEnabled()) return false;
+    return disposeCachedKoharuLayoutSessions();
+  },
 };
 
 type TranslationRuntimeResources = {
@@ -126,6 +132,9 @@ export async function disposeTranslationRuntimeResources(
     (result) => result.status === "fulfilled" && result.value,
   );
 }
+
+configureHayaiWorkerResidency(isKeepModelsResidentEnabled);
+registerResidentCompanionDisposer(disposeTranslationRuntimeResources);
 
 async function attachEffectReviewRegions(
   result: OcrBboxResult,

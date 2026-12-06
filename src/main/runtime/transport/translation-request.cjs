@@ -52,6 +52,10 @@ const {
 } = require("./sound-effect-request.cjs");
 const { requestFixedBlockTranslation } = require("./semantic-ocr-request.cjs");
 const {
+  isSingleTurnTextTranslator,
+  requestSingleTurnSoundEffectTranslation,
+} = require("./single-turn-text-translation.cjs");
+const {
   hasHeuristicReviewFragments,
   isGroupOnlyReviewEligible,
   shouldUseFixedBlockTranslation,
@@ -87,10 +91,7 @@ async function requestTranslationInConversation(server, options) {
   );
   const promptOptions = createPromptOptions(options, ocrBboxResult);
 
-  if (
-    !isSoundEffectTranslationRequest(promptOptions) &&
-    shouldSkipModelRequest(ocrBboxResult, promptOptions)
-  ) {
+  if (shouldSkipTranslationRequest(ocrBboxResult, promptOptions)) {
     return createNoTextResult(server, promptOptions, ocrBboxResult);
   }
 
@@ -104,65 +105,104 @@ async function requestTranslationInConversation(server, options) {
     abortSignal: deadline.signal,
   });
   try {
-    const groupReviewSelected =
-      !isSoundEffectTranslationRequest(boundedPromptOptions) &&
-      isGroupOnlyReviewEligible(boundedPromptOptions) &&
-      hasHeuristicReviewFragments(boundedPromptOptions);
-    const groupReviewOutcome = groupReviewSelected
-      ? await requestGroupOnlyPageReview(
-          server,
-          boundedPromptOptions,
-          ocrBboxResult,
-        )
-      : null;
-    const reviewedPromptOptions = /** @type {PromptRequestOptions} */ (
-      groupReviewOutcome && "promptOptions" in groupReviewOutcome
-        ? groupReviewOutcome.promptOptions
-        : boundedPromptOptions
-    );
-    const finalPromptOptions = /** @type {PromptRequestOptions} */ ({
-      ...reviewedPromptOptions,
-      abortSignal: deadline.signal,
-    });
-
-    if (
-      !isSoundEffectTranslationRequest(finalPromptOptions) &&
-      shouldUseFixedBlockTranslation(finalPromptOptions)
-    ) {
-      const translated = await requestFixedBlockTranslation(
-        server,
-        finalPromptOptions,
-        ocrBboxResult,
-        requestStartedAt,
-      );
-      assignSemanticGroupReviewSummary(
-        translated.requestBody,
-        groupReviewOutcome,
-      );
-      return attachSemanticGroupReviewRawResponse(
-        translated,
-        groupReviewOutcome,
-      );
-    }
-
-    const prepared = await prepareTranslationRequest(
+    return await executeBoundedTranslation(
       server,
-      finalPromptOptions,
+      boundedPromptOptions,
       ocrBboxResult,
-    );
-    assignSemanticGroupReviewSummary(
-      prepared.requestSummary,
-      groupReviewOutcome,
-    );
-    const translated = await completePreparedTranslation(
-      server,
-      prepared,
+      deadline.signal,
       requestStartedAt,
     );
-    return attachSemanticGroupReviewRawResponse(translated, groupReviewOutcome);
   } finally {
     deadline.cleanup();
   }
+}
+
+/**
+ * @param {ModelServer} server
+ * @param {PromptRequestOptions} boundedPromptOptions
+ * @param {OcrBboxResult} ocrBboxResult
+ * @param {AbortSignal} signal
+ * @param {number} requestStartedAt
+ */
+async function executeBoundedTranslation(
+  server,
+  boundedPromptOptions,
+  ocrBboxResult,
+  signal,
+  requestStartedAt,
+) {
+  if (
+    isSoundEffectTranslationRequest(boundedPromptOptions) &&
+    isSingleTurnTextTranslator(boundedPromptOptions)
+  ) {
+    return requestSingleTurnSoundEffectTranslation(
+      server,
+      boundedPromptOptions,
+      requestStartedAt,
+    );
+  }
+  const groupReviewOutcome = await maybeRunGroupOnlyReview(
+    server,
+    boundedPromptOptions,
+    ocrBboxResult,
+  );
+  const reviewed =
+    groupReviewOutcome && "promptOptions" in groupReviewOutcome
+      ? groupReviewOutcome.promptOptions
+      : boundedPromptOptions;
+  const finalPromptOptions = /** @type {PromptRequestOptions} */ ({
+    ...reviewed,
+    abortSignal: signal,
+  });
+  const translated =
+    !isSoundEffectTranslationRequest(finalPromptOptions) &&
+    (shouldUseFixedBlockTranslation(finalPromptOptions) ||
+      isSingleTurnTextTranslator(finalPromptOptions))
+      ? await requestFixedBlockTranslation(
+          server,
+          finalPromptOptions,
+          ocrBboxResult,
+          requestStartedAt,
+        )
+      : await runPreparedTranslation(
+          server,
+          finalPromptOptions,
+          ocrBboxResult,
+          groupReviewOutcome,
+          requestStartedAt,
+        );
+  assignSemanticGroupReviewSummary(translated.requestBody, groupReviewOutcome);
+  return attachSemanticGroupReviewRawResponse(translated, groupReviewOutcome);
+}
+
+/** @param {ModelServer} server @param {PromptRequestOptions} options @param {OcrBboxResult} ocrBboxResult */
+function maybeRunGroupOnlyReview(server, options, ocrBboxResult) {
+  const selected =
+    !isSoundEffectTranslationRequest(options) &&
+    isGroupOnlyReviewEligible(options) &&
+    hasHeuristicReviewFragments(options);
+  return selected
+    ? requestGroupOnlyPageReview(server, options, ocrBboxResult)
+    : Promise.resolve(null);
+}
+
+/**
+ * @param {ModelServer} server
+ * @param {PromptRequestOptions} options
+ * @param {OcrBboxResult} ocrBboxResult
+ * @param {Record<string, unknown> | null} groupReviewOutcome
+ * @param {number} requestStartedAt
+ */
+async function runPreparedTranslation(
+  server,
+  options,
+  ocrBboxResult,
+  groupReviewOutcome,
+  requestStartedAt,
+) {
+  const prepared = await prepareTranslationRequest(server, options, ocrBboxResult);
+  assignSemanticGroupReviewSummary(prepared.requestSummary, groupReviewOutcome);
+  return completePreparedTranslation(server, prepared, requestStartedAt);
 }
 
 /** @param {ModelServer} server @param {PreparedTranslationRequest} prepared
@@ -338,6 +378,18 @@ async function prepareTranslationRequest(server, options, ocrBboxResult) {
   };
 }
 
+/** @param {OcrBboxResult} result @param {PromptRequestOptions} options */
+function shouldSkipTranslationRequest(result, options) {
+  if (isSoundEffectTranslationRequest(options)) return false;
+  if (shouldSkipModelRequest(result, options)) return true;
+  return (
+    isSingleTurnTextTranslator(options) &&
+    result.noTextDetected === true &&
+    !options.regionCropMode &&
+    !options.keepBlocksMode
+  );
+}
+
 /** @param {Record<string, unknown>} options */
 function isSoundEffectTranslationRequest(options) {
   return options.soundEffectTranslationMode === true;
@@ -349,41 +401,19 @@ function isSoundEffectTranslationRequest(options) {
  * @param {string} promptText
  * @param {string} systemPrompt
  */
-function buildProviderRequestBody(
-  options,
-  imageVariants,
-  promptText,
-  systemPrompt,
-) {
+function buildProviderRequestBody(options, imageVariants, promptText, systemPrompt) {
   if (isSoundEffectTranslationRequest(options)) {
-    return buildSoundEffectRequestBody(
-      options,
-      buildMessages(options, imageVariants, promptText, systemPrompt),
-    );
+    return buildSoundEffectRequestBody(options, buildMessages(options, imageVariants, promptText, systemPrompt));
   }
   if (usesResponsesTransport(options)) {
-    return buildResponsesRequestBody(
-      options,
-      imageVariants,
-      promptText,
-      systemPrompt,
-    );
+    return buildResponsesRequestBody(options, imageVariants, promptText, systemPrompt);
   }
-  return buildChatRequestBody(
-    options,
-    buildMessages(options, imageVariants, promptText, systemPrompt),
-  );
+  return buildChatRequestBody(options, buildMessages(options, imageVariants, promptText, systemPrompt));
 }
 
-/**
- * @param {RequestSummary} summary
- * @param {string} key
- * @param {unknown[]} diagnostics
- */
+/** @param {RequestSummary} summary @param {string} key @param {unknown[]} diagnostics */
 function addDiagnostics(summary, key, diagnostics) {
-  if (diagnostics.length > 0) {
-    summary[key] = diagnostics;
-  }
+  if (diagnostics.length > 0) summary[key] = diagnostics;
 }
 
 /** @param {ModelServer} server @param {PreparedTranslationRequest} prepared */
@@ -395,7 +425,7 @@ async function requestCodexTranslation(server, prepared) {
     `${resolveProviderDisplayName(promptOptions)} 번역 요청 중`,
     `${resolveRequestModelName(promptOptions)}, thinking ${promptOptions.modelProvider === "claude-code" ? promptOptions.claudeEffort : resolveConfiguredCodexReasoningEffort(promptOptions)}`,
   );
-  const finalResult = await requestCodexResponsesText(
+  const finalResult = await requestResponsesText(
     server,
     promptOptions,
     requestBody,
@@ -408,11 +438,7 @@ async function requestCodexTranslation(server, prepared) {
   };
 }
 
-/**
- * @param {ModelServer} server
- * @param {PreparedTranslationRequest} prepared
- * @param {number} requestStartedAt
- */
+/** @param {ModelServer} server @param {PreparedTranslationRequest} prepared @param {number} requestStartedAt */
 async function requestChatTranslation(server, prepared, requestStartedAt) {
   const { promptOptions, requestBody, requestSummary } = prepared;
   if (!isOpenAIApiProvider(promptOptions)) {
@@ -437,22 +463,6 @@ async function requestChatTranslation(server, prepared, requestStartedAt) {
       requestStartedAt,
     );
   });
-}
-
-/**
- * @param {ModelServer} server
- * @param {TranslationRequestOptions} options
- * @param {Record<string, unknown>} requestBody
- * @param {RequestSummary} requestSummary
- * @returns {Promise<OutputResult>}
- */
-async function requestCodexResponsesText(
-  server,
-  options,
-  requestBody,
-  requestSummary,
-) {
-  return requestResponsesText(server, options, requestBody, requestSummary);
 }
 
 module.exports = {

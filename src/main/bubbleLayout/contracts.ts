@@ -38,7 +38,7 @@ export type ComicPageDetectionResult = {
   imageWidth: number;
   imageHeight: number;
   detections: ComicPageDetection[];
-  executionProvider?: "dml" | "cpu" | "wasm" | "cuda";
+  executionProvider?: "dml" | "cpu" | "wasm" | "cuda" | "rocm";
   preparedText?: ReadonlyMap<
     string,
     (InpaintingWindowMask & { label?: "onomatopoeia" }) | null

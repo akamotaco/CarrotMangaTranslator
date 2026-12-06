@@ -10,6 +10,7 @@ import {
   type PreparedComicDetectorImage,
 } from "./preprocess";
 import { tryCudaLayout } from "./cudaDetector";
+import { tryRocmLayout } from "./rocmDetector";
 import { nativeLayoutProcess } from "./session";
 import { cacheNativeLayoutResults } from "./nativeResultCache";
 import {
@@ -40,6 +41,7 @@ const defaultDependencies: KoharuDetectorDependencies = {
   runNativeInference: cacheNativeLayoutResults(
     async (request, signal) =>
       (await tryCudaLayout(request, signal)) ??
+      (await tryRocmLayout(request, signal)) ??
       nativeLayoutProcess.run(request, signal),
   ),
 };

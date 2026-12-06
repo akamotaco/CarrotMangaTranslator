@@ -75,6 +75,7 @@ export interface BubbleLayoutRunner {
 
 export type BubbleLayoutRunnerFactoryOptions = {
   prepareQwenContext?: boolean;
+  keepLoadedUntilExit?: boolean;
   dataRoot: string;
   directMl?: DirectMlDeviceRequest;
   decodeFallback?: ImageDecodeFallback;

@@ -270,6 +270,26 @@ describe("GPU info helpers", () => {
     expect(query).toContain("ConfigManagerErrorCode");
     expect(query).toContain("PNPClass -eq 'Display'");
     expect(query).toContain("$displayClass");
+    expect(query).toContain("HardwareInformation.qwMemorySize");
+    expect(
+      parseWindowsAmdGpuLine(
+        [
+          "AMD Radeon(TM) 8060S Graphics",
+          "Advanced Micro Devices, Inc.",
+          "AMD Radeon Graphics Processor (0x1586)",
+          "PCI\\VEN_1002&DEV_1586&SUBSYS_01241002&REV_C1\\4&35FE04F8&0&0041",
+          "103079215104",
+          "video",
+          "0",
+          "True",
+        ].join(separator),
+      ),
+    ).toMatchObject({
+      name: "AMD Radeon(TM) 8060S Graphics",
+      memoryMb: 98304,
+      rocmTarget: "gfx1151",
+      supportsRocm: true,
+    });
   });
 
   it("prefers an active discrete Radeon over an integrated Radeon", () => {

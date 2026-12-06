@@ -154,7 +154,10 @@ function buildFixedBlockPlan(options, imageVariants = []) {
   const candidateById = new Map(
     candidates.map((candidate) => [candidate.id, candidate]),
   );
-  if (keepSource || isHayaiLockedRegionMode(options)) {
+  const allGeometryLocked =
+    candidates.length > 0 &&
+    candidates.every((candidate) => candidate.geometryLocked === true);
+  if (keepSource || isHayaiLockedRegionMode(options) || allGeometryLocked) {
     return buildHayaiLockedBlockPlan(candidates, hintById);
   }
   const projected = projectSemanticGroupOutputSlots(
@@ -209,9 +212,12 @@ function buildFixedBlockPlan(options, imageVariants = []) {
     memberGroups.push([candidate]);
   }
 
-  const acceptedMemberGroups = memberGroups.filter(
-    (members) => !isRejectedLowConfidenceNoiseGroup(members, hintById, options),
-  );
+  const acceptedMemberGroups = options.regionCropMode
+    ? memberGroups
+    : memberGroups.filter(
+        (members) =>
+          !isRejectedLowConfidenceNoiseGroup(members, hintById, options),
+      );
   return {
     version: FIXED_BLOCK_TRANSLATION_VERSION,
     blocks: acceptedMemberGroups.map((members, index) =>

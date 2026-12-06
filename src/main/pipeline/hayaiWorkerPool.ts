@@ -81,35 +81,50 @@ export function createHayaiWorkerClient(options: {
   });
 }
 
+let isResidentPolicy: () => boolean = () => false;
+
+export function configureHayaiWorkerResidency(policy: () => boolean): void {
+  isResidentPolicy = policy;
+}
+
+export function shouldKeepHayaiWorkerResident(): boolean {
+  return isResidentPolicy();
+}
+
 export async function acquirePooledHayaiGpuWorker(options: {
   executable: string;
   args: string[];
   env: NodeJS.ProcessEnv;
   requestTimeoutMs: number;
+  keepResident?: boolean;
   onOutput?: (line: string) => void;
 }) {
   const key = buildPoolKey(options.executable, options.args, options.env);
-  const lease = await gpuWorkerPool.acquire(key, async () => {
-    const callbacks: { onOutput?: (line: string) => void } = {};
-    const worker = createHayaiWorkerClient({
-      executable: options.executable,
-      args: options.args,
-      env: options.env,
-      ocrDevice: "gpu",
-      requestTimeoutMs: options.requestTimeoutMs,
-      onStderrLine: (line) => callbacks.onOutput?.(line),
-    });
-    return {
-      worker,
-      healthy: true,
-      get onOutput() {
-        return callbacks.onOutput;
-      },
-      set onOutput(next: ((line: string) => void) | undefined) {
-        callbacks.onOutput = next;
-      },
-    };
-  });
+  const lease = await gpuWorkerPool.acquire(
+    key,
+    async () => {
+      const callbacks: { onOutput?: (line: string) => void } = {};
+      const worker = createHayaiWorkerClient({
+        executable: options.executable,
+        args: options.args,
+        env: options.env,
+        ocrDevice: "gpu",
+        requestTimeoutMs: options.requestTimeoutMs,
+        onStderrLine: (line) => callbacks.onOutput?.(line),
+      });
+      return {
+        worker,
+        healthy: true,
+        get onOutput() {
+          return callbacks.onOutput;
+        },
+        set onOutput(next: ((line: string) => void) | undefined) {
+          callbacks.onOutput = next;
+        },
+      };
+    },
+    { keepResident: options.keepResident === true },
+  );
   lease.resource.onOutput = options.onOutput;
   let released = false;
   return {
@@ -144,7 +159,10 @@ export async function openHayaiGpuBridge(
   if (options.ocrDevice !== "gpu") return null;
   const prepared = await prepareManagedGpuWorkerSpec(options);
   if (!prepared) return null;
-  const leased = await acquirePooledHayaiGpuWorker(prepared);
+  const leased = await acquirePooledHayaiGpuWorker({
+    ...prepared,
+    keepResident: shouldKeepHayaiWorkerResident(),
+  });
   const token = randomBytes(24).toString("hex");
   const server = createServer((req, res) => {
     void handleBridgeRequest(req, res, token, leased, signal);

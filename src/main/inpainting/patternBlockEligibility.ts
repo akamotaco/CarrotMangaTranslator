@@ -192,9 +192,12 @@ export function protectUnselectedFluxPlan(
     compositeMask: InpaintingWindowMask;
     constraint: InpaintingWindowMask | null;
     featherPx: number;
+    usesTypographySegmentation?: boolean;
   },
   options: Parameters<typeof protectUnselectedPatternText>[1] & {
     conditionOnTypography?: boolean;
+    fallbackRegionMask?: InpaintingWindowMask;
+    fallbackConstraint?: InpaintingWindowMask | null;
   },
   peerBitmap?: Buffer,
 ): void {
@@ -207,6 +210,24 @@ export function protectUnselectedFluxPlan(
     options,
     peerBitmap,
   );
+  if (
+    plan.usesTypographySegmentation &&
+    options.fallbackRegionMask &&
+    !plan.compositeMask.data.some(Boolean)
+  ) {
+    // Typography mask only overlapped a protected neighbor block; fall back to
+    // the selected region mask while still protecting peer text.
+    plan.compositeMask = protectUnselectedPatternText(
+      options.fallbackRegionMask,
+      options,
+      peerBitmap,
+    );
+    plan.modelMask = options.conditionOnTypography
+      ? protectUnselectedPatternText(options.fallbackRegionMask, options)
+      : options.fallbackRegionMask;
+    plan.constraint = options.fallbackConstraint ?? null;
+    plan.usesTypographySegmentation = false;
+  }
   // A fallback/SFX rectangle needs the same peer protection as a detected
   // balloon, including its outer feather. Keep legacy unconstrained output
   // exactly when no neighboring source ink intersects the write envelope.

@@ -62,7 +62,7 @@ async function requestFixedBlockTranslation(
   const { imageVariants, plan, promptText, requestSummary, systemPrompt } =
     context;
   if (plan.blocks.length === 0) {
-    return buildNoLexicalCandidatesResult(requestSummary);
+    return buildNoLexicalCandidatesResult(requestSummary, options);
   }
   if (isSingleTurnTextTranslator(options)) {
     return requestSingleTurnFixedBlockTranslation(
@@ -149,15 +149,15 @@ async function prepareFixedBlockRequest(server, options, ocrBboxResult) {
   return { imageVariants, plan, promptText, requestSummary, systemPrompt };
 }
 
-/** @param {RequestSummary} requestSummary */
-function buildNoLexicalCandidatesResult(requestSummary) {
+/** @param {RequestSummary} requestSummary @param {SemanticRequestOptions} [options] */
+function buildNoLexicalCandidatesResult(requestSummary, options) {
   return {
     requestBody: requestSummary,
     rawResponse: {
       skipped: true,
       reason: "fixed-block-no-lexical-candidates",
     },
-    outputText: '{"items":[]}',
+    outputText: options?.regionCropMode ? '{"item":null}' : '{"items":[]}',
   };
 }
 

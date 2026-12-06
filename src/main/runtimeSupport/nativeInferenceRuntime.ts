@@ -59,6 +59,16 @@ type Extractor = (
 const VERIFIED_NATIVE_ARCHIVE_LIMITS = {
   maximumEntryBytes: 4 * 1024 * 1024 * 1024,
 };
+const RECEIPT_VERIFY_CONCURRENCY = 8;
+const RECEIPT_CACHE_MIN_BYTES = 64 * 1024;
+type VerifiedFileRecord = {
+  sha256: string;
+  bytes: bigint;
+  mtimeNs: bigint;
+  ctimeNs: bigint;
+  ino: bigint;
+};
+const verifiedReceiptFiles = new Map<string, VerifiedFileRecord>();
 const pending = new Map<string, Promise<void>>();
 
 export async function ensureNativeInferenceRuntime(options: Options): Promise<{
@@ -275,14 +285,32 @@ async function validReceipt(
       libraries.some((name) => !paths.has(name))
     )
       return false;
-    for (const file of receipt.files) {
-      if (!(await validReceiptFile(directory, file))) return false;
-    }
-    return true;
+    return await verifyReceiptFiles(directory, receipt.files);
   } catch (_error) {
     // Missing, malformed or unreadable caches are replaced by a verified install.
     return false;
   }
+}
+
+async function verifyReceiptFiles(
+  directory: string,
+  files: Receipt["files"],
+): Promise<boolean> {
+  let cursor = 0;
+  let valid = true;
+  const workers = Array.from(
+    { length: Math.min(RECEIPT_VERIFY_CONCURRENCY, files.length) },
+    async () => {
+      while (valid) {
+        const index = cursor++;
+        if (index >= files.length) return;
+        const ok = await validReceiptFile(directory, files[index]);
+        if (!ok) valid = false;
+      }
+    },
+  );
+  await Promise.all(workers);
+  return valid;
 }
 
 async function hashFile(file: string): Promise<string> {
@@ -301,11 +329,40 @@ async function validReceiptFile(
     basename(file.path) === ".native-runtime.json"
   )
     return false;
-  const metadata = await lstat(resolved);
-  return (
-    metadata.isFile() &&
-    !metadata.isSymbolicLink() &&
-    metadata.size === file.bytes &&
-    (await hashFile(resolved)) === file.sha256
+  const metadata = await lstat(resolved, { bigint: true });
+  const expectedBytes = BigInt(file.bytes);
+  if (
+    !metadata.isFile() ||
+    metadata.isSymbolicLink() ||
+    metadata.size !== expectedBytes
+  )
+    return false;
+  if (matchesVerifiedFileCache(resolved, file.sha256, metadata)) return true;
+  if ((await hashFile(resolved)) !== file.sha256) return false;
+  if (file.bytes >= RECEIPT_CACHE_MIN_BYTES) {
+    verifiedReceiptFiles.set(resolved, {
+      sha256: file.sha256,
+      bytes: metadata.size,
+      mtimeNs: metadata.mtimeNs,
+      ctimeNs: metadata.ctimeNs,
+      ino: metadata.ino,
+    });
+  }
+  return true;
+}
+
+function matchesVerifiedFileCache(
+  resolved: string,
+  sha256: string,
+  metadata: { size: bigint; mtimeNs: bigint; ctimeNs: bigint; ino: bigint },
+): boolean {
+  const cached = verifiedReceiptFiles.get(resolved);
+  return Boolean(
+    cached &&
+      cached.sha256 === sha256 &&
+      cached.bytes === metadata.size &&
+      cached.mtimeNs === metadata.mtimeNs &&
+      cached.ctimeNs === metadata.ctimeNs &&
+      cached.ino === metadata.ino,
   );
 }

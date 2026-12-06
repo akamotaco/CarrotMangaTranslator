@@ -5,6 +5,7 @@ import { loadAppRuntimeModule } from "../runtimeModuleLoader";
 import {
   acquirePooledHayaiGpuWorker,
   createHayaiWorkerClient,
+  shouldKeepHayaiWorkerResident,
   type HayaiWorkerClient,
   type HayaiWorkerResponse,
 } from "./hayaiWorkerPool";
@@ -95,6 +96,7 @@ async function acquireHayaiWorker(
       args,
       env,
       requestTimeoutMs,
+      keepResident: shouldKeepHayaiWorkerResident(),
       onOutput,
     });
     return {

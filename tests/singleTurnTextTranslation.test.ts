@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,10 +19,44 @@ const singleTurn = require(
     requestStartedAt: number,
   ) => Promise<{ outputText: string }>;
 };
+const { requestTranslation } = require(
+  "../src/main/runtime/transport/translation-request.cjs",
+) as {
+  requestTranslation: (
+    server: { baseUrl: string },
+    options: Record<string, unknown>,
+  ) => Promise<{ requestBody: Record<string, unknown>; outputText: string }>;
+};
+const { parseRegionSingleItem, normalizeRegionSingleItem } = require(
+  "../src/main/runtime/overlay-parser.cjs",
+) as {
+  parseRegionSingleItem: (text: string) => { item: unknown | null };
+  normalizeRegionSingleItem: (payload: { item: unknown | null }) => Array<{
+    jp: string;
+    ko: string;
+    bbox: { x: number; y: number; w: number; h: number };
+  }>;
+};
+
+const TINY_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=";
+const tempDirs: string[] = [];
+
+function createTempImage(): string {
+  const dir = mkdtempSync(join(tmpdir(), "cmt-single-turn-"));
+  tempDirs.push(dir);
+  const imagePath = join(dir, "crop.png");
+  writeFileSync(imagePath, Buffer.from(TINY_PNG_BASE64, "base64"));
+  return imagePath;
+}
 
 describe("single-turn text translation (ja-ko-vn)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    while (tempDirs.length > 0) {
+      const dir = tempDirs.pop();
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("activates only for openai-api ja-ko-vn models", () => {
@@ -148,5 +185,262 @@ describe("single-turn text translation (ja-ko-vn)", () => {
     expect(payload.items).toHaveLength(2);
     expect(payload.items[0].ko).toBe("KO:…はい");
     expect(payload.items[1].ko).toBe("KO:おはよう");
+  });
+
+  it("routes region crop translation through text-only single-turn transport without image_url", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      requests.push(parsed);
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: "잠깐 기다려!" } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const imagePath = createTempImage();
+    const result = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        regionCropMode: true,
+        imagePath,
+        imageWidth: 400,
+        imageHeight: 500,
+        ocrPipeline: "hayai",
+        ocrBboxResult: {
+          hints: [
+            {
+              id: 1,
+              x1: 40,
+              y1: 50,
+              x2: 360,
+              y2: 450,
+              ocrText: "ちょっと待って！",
+              score: 0.96,
+              orientation: "vertical",
+              geometryLocked: true,
+            },
+          ],
+          noTextDetected: false,
+          textEvidenceCount: 1,
+          diagnostics: [{ provider: "region-context", cropHintCount: 1 }],
+        },
+      },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(JSON.stringify(requests[0])).not.toContain("image_url");
+    expect(requests[0].messages).toEqual([
+      { role: "user", content: "ちょっと待って！" },
+    ]);
+    const parsed = parseRegionSingleItem(result.outputText);
+    const normalized = normalizeRegionSingleItem(parsed);
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0]?.jp).toBe("ちょっと待って！");
+    expect(normalized[0]?.ko).toBe("잠깐 기다려!");
+    expect(normalized[0]?.bbox).toEqual({ x: 100, y: 100, w: 800, h: 800 });
+  });
+
+  it("merges multiple region crop OCR hints into one region single-item payload", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+        messages: Array<{ content: string }>;
+      };
+      const text = parsed.messages[parsed.messages.length - 1]?.content ?? "";
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: `번역:${text}` } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const imagePath = createTempImage();
+    const result = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        regionCropMode: true,
+        imagePath,
+        imageWidth: 1000,
+        imageHeight: 1000,
+        ocrPipeline: "hayai",
+        ocrBboxResult: {
+          hints: [
+            {
+              id: 1,
+              x1: 100,
+              y1: 100,
+              x2: 400,
+              y2: 300,
+              ocrText: "おはよう",
+              score: 0.95,
+              orientation: "vertical",
+              geometryLocked: true,
+            },
+            {
+              id: 2,
+              x1: 500,
+              y1: 200,
+              x2: 900,
+              y2: 800,
+              ocrText: "元気？",
+              score: 0.94,
+              orientation: "vertical",
+              geometryLocked: true,
+            },
+          ],
+          noTextDetected: false,
+          textEvidenceCount: 2,
+          diagnostics: [],
+        },
+      },
+    );
+
+    const normalized = normalizeRegionSingleItem(
+      parseRegionSingleItem(result.outputText),
+    );
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0]?.jp).toBe("おはよう\n元気？");
+    expect(normalized[0]?.ko).toBe("번역:おはよう\n번역:元気？");
+    expect(normalized[0]?.bbox).toEqual({ x: 100, y: 100, w: 800, h: 700 });
+  });
+
+  it("returns item:null without HTTP requests when region crop has no OCR hints", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const imagePath = createTempImage();
+    const result = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        regionCropMode: true,
+        imagePath,
+        imageWidth: 400,
+        imageHeight: 500,
+        ocrPipeline: "hayai",
+        ocrBboxResult: {
+          hints: [],
+          noTextDetected: false,
+          textEvidenceCount: 0,
+          diagnostics: [],
+        },
+      },
+    );
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(parseRegionSingleItem(result.outputText)).toEqual({ item: null });
+  });
+
+  it("handles sound effect translation and dialogue-free pages without sending images", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      requests.push(parsed);
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "쾅!" } }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const sfxResult = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        soundEffectTranslationMode: true,
+        soundEffectTranslationRegions: [
+          {
+            regionId: "sfx-1",
+            bbox: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+            recognizedText: "ドン",
+            detectorConfidence: 0.91,
+          },
+        ],
+        ocrBboxResult: {
+          hints: [],
+          noTextDetected: true,
+          textEvidenceCount: 0,
+          diagnostics: [],
+        },
+      },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(JSON.stringify(requests[0])).not.toContain("image_url");
+    expect(JSON.parse(sfxResult.outputText)).toEqual({
+      items: [
+        {
+          regionId: "sfx-1",
+          verdict: "sound",
+          confirmedSource: "ドン",
+          translation: "쾅!",
+          confidence: 0.91,
+        },
+      ],
+    });
+
+    const emptySfx = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        soundEffectTranslationMode: true,
+        soundEffectTranslationRegions: [
+          {
+            regionId: "sfx-2",
+            bbox: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+            recognizedText: "",
+            detectorConfidence: 0.8,
+          },
+        ],
+        ocrBboxResult: {
+          hints: [],
+          noTextDetected: true,
+          textEvidenceCount: 0,
+          diagnostics: [],
+        },
+      },
+    );
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(emptySfx.outputText)).toEqual({
+      items: [
+        {
+          regionId: "sfx-2",
+          verdict: "uncertain",
+          confirmedSource: "",
+          translation: "",
+          confidence: 0,
+        },
+      ],
+    });
+
+    const noTextPage = await requestTranslation(
+      { baseUrl: "http://127.0.0.1:8087/v1" },
+      {
+        modelProvider: "openai-api",
+        apiModel: "ja-ko-vn-12b-v2",
+        collectPageContext: true,
+        ocrBboxResult: {
+          hints: [],
+          noTextDetected: true,
+          textEvidenceCount: 0,
+          diagnostics: [],
+        },
+      },
+    );
+    expect(requests).toHaveLength(1);
+    expect(noTextPage.outputText).toBe('{"items":[]}');
   });
 });

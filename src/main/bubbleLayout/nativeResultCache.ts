@@ -58,7 +58,7 @@ export function cacheNativeLayoutResults(
     if (!cacheable(result, byteLimit)) return result;
     const data = await pack(serialize(result), { level: 1 });
     signal?.throwIfAborted();
-    remember(result.executionProvider === "cuda" ? gpuKey : key, data);
+    remember(isGpuExecutionProvider(result.executionProvider) ? gpuKey : key, data);
     return result;
   };
 }
@@ -69,6 +69,12 @@ function supportsCachedProvider(
   return !providers || (providers.length === 1 && providers[0] === "cpu");
 }
 
+function isGpuExecutionProvider(
+  provider: ComicPageDetectionResult["executionProvider"],
+): boolean {
+  return provider === "cuda" || provider === "rocm";
+}
+
 function cacheable(result: ComicPageDetectionResult, byteLimit: number) {
   const size = result.detections.reduce(
     (n, d) => n + (d.mask?.logits.byteLength ?? 0),
@@ -76,7 +82,7 @@ function cacheable(result: ComicPageDetectionResult, byteLimit: number) {
   );
   return (
     (result.executionProvider === "cpu" ||
-      result.executionProvider === "cuda") &&
+      isGpuExecutionProvider(result.executionProvider)) &&
     size <= byteLimit
   );
 }

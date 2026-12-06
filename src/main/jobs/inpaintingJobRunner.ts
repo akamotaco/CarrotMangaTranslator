@@ -355,20 +355,13 @@ async function createInpaintingPageTiming({
 }
 
 async function prepareInpaintingPageRuntime(
-  {
-    abortController,
-    context,
-    emit,
-    id,
-    request,
-    targets,
-    state,
-    target,
-    totalTargetBlocks,
-    runtime,
-  }: ProcessInpaintingPagesOptions,
+  options: ProcessInpaintingPagesOptions,
   timing: PageProcessingTimingCollector,
 ): Promise<void> {
+  const {
+    abortController, context, emit, id, request, targets, state, target,
+    totalTargetBlocks, runtime,
+  } = options;
   const preparedBubbleLayout = await measureSharedProcessingStage(
     timing,
     "preparing",
@@ -382,6 +375,7 @@ async function prepareInpaintingPageRuntime(
       }),
   );
   const { appSettings } = preparedBubbleLayout;
+  state.keepBubbleLayoutResident = appSettings?.inpainting?.keepLoadedUntilExit === true;
   state.bubbleLayoutPostprocess = preparedBubbleLayout.config;
   state.bubbleLayoutRunner = preparedBubbleLayout.runner;
   await measureSharedProcessingStage(timing, "preparing", () =>

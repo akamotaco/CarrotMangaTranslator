@@ -130,7 +130,7 @@ export class QwenSubstrate {
         modelPath: this.weights,
         threads: Math.max(
           1,
-          Math.min(8, Math.floor(availableParallelism() / 2)),
+          Math.min(16, Math.floor(availableParallelism() / 2)),
         ),
         inputs,
       },
