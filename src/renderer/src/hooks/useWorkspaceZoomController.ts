@@ -1,6 +1,11 @@
 import React from "react";
 import type { MangaPage } from "../../../shared/libraryTypes";
-import type { WheelZoomSensitivityPercent } from "../../../shared/settingsTypes";
+import {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type WheelZoomSensitivityPercent,
+} from "../../../shared/settingsTypes";
 import {
   clampWorkspaceZoom,
   stepWorkspaceZoom,
@@ -26,6 +31,7 @@ const ZOOM_ANCHOR_SETTLE_MS = 64;
 type UseWorkspaceZoomControllerOptions = {
   controllerRef: React.RefObject<WorkspaceZoomController | null>;
   fitMode: WorkspaceFitMode;
+  fitRequestId?: number;
   imageRef: React.RefObject<HTMLImageElement | null>;
   layoutHeight: number | null;
   layoutWidth: number | null;
@@ -48,6 +54,7 @@ type UseWorkspaceZoomControllerOptions = {
 export function useWorkspaceZoomController({
   controllerRef,
   fitMode,
+  fitRequestId = 0,
   imageRef,
   layoutHeight,
   layoutWidth,
@@ -57,10 +64,15 @@ export function useWorkspaceZoomController({
   panelRef,
   selectedBlockId,
   selectedBlockIds,
-  wheelZoomSensitivityPercent = 1,
+  wheelZoomSensitivityPercent = DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
   zoom,
 }: UseWorkspaceZoomControllerOptions): void {
-  const runtime = useWorkspaceZoomRuntime(fitMode, page?.id ?? null, zoom);
+  const runtime = useWorkspaceZoomRuntime(
+    fitMode,
+    fitRequestId,
+    page?.id ?? null,
+    zoom,
+  );
   const anchors = useWorkspaceZoomAnchors({
     imageRef,
     layoutHeight,
@@ -91,6 +103,7 @@ export function useWorkspaceZoomController({
     controller,
     controllerRef,
     fitMode,
+    fitRequestId,
     pageId: page?.id ?? null,
     runtime,
     zoom,
@@ -101,6 +114,7 @@ type WorkspaceZoomRuntime = {
   anchorReleaseTimer: React.RefObject<number | null>;
   identity: React.RefObject<{
     fitMode: WorkspaceFitMode;
+    fitRequestId: number;
     pageId: string | null;
   }>;
   liveZoom: React.RefObject<number>;
@@ -109,10 +123,11 @@ type WorkspaceZoomRuntime = {
 
 function useWorkspaceZoomRuntime(
   fitMode: WorkspaceFitMode,
+  fitRequestId: number,
   pageId: string | null,
   zoom: number,
 ): WorkspaceZoomRuntime {
-  const identity = React.useRef({ fitMode, pageId });
+  const identity = React.useRef({ fitMode, fitRequestId, pageId });
   const anchorReleaseTimer = React.useRef<number | null>(null);
   const liveZoom = React.useRef(zoom);
   const pendingAnchor = React.useRef<PendingWorkspaceZoomAnchor | null>(null);
@@ -256,6 +271,7 @@ function useWorkspaceZoomLifecycle({
   controller,
   controllerRef,
   fitMode,
+  fitRequestId,
   pageId,
   runtime,
   zoom,
@@ -263,6 +279,7 @@ function useWorkspaceZoomLifecycle({
   controller: WorkspaceZoomController;
   controllerRef: React.RefObject<WorkspaceZoomController | null>;
   fitMode: WorkspaceFitMode;
+  fitRequestId: number;
   pageId: string | null;
   runtime: WorkspaceZoomRuntime;
   zoom: number;
@@ -276,13 +293,14 @@ function useWorkspaceZoomLifecycle({
   React.useLayoutEffect(() => {
     const changed =
       fitMode !== runtime.identity.current.fitMode ||
+      fitRequestId !== runtime.identity.current.fitRequestId ||
       pageId !== runtime.identity.current.pageId;
-    runtime.identity.current = { fitMode, pageId };
+    runtime.identity.current = { fitMode, fitRequestId, pageId };
     if (changed) {
       clearWorkspaceZoomAnchor(runtime);
     }
     runtime.liveZoom.current = zoom;
-  }, [fitMode, pageId, runtime, zoom]);
+  }, [fitMode, fitRequestId, pageId, runtime, zoom]);
   React.useEffect(
     () => () => {
       clearWorkspaceZoomAnchor(runtime);
@@ -313,16 +331,16 @@ function clearWorkspaceZoomAnchor(runtime: WorkspaceZoomRuntime): void {
 
 export function resolveWheelZoomRatio(
   deltaPixels: number,
-  sensitivityPercent = 1,
+  sensitivityPercent = DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
 ): number {
   if (!Number.isFinite(deltaPixels)) return 1;
   const notchCount = Math.abs(deltaPixels) / WHEEL_DELTA_PIXELS_PER_NOTCH;
   const normalizedPercent =
     Number.isInteger(sensitivityPercent) &&
-    sensitivityPercent >= 1 &&
-    sensitivityPercent <= 10
+    sensitivityPercent >= MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT &&
+    sensitivityPercent <= MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT
       ? sensitivityPercent
-      : 1;
+      : DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT;
   return Math.exp(Math.log(1 + normalizedPercent / 100) * notchCount);
 }
 

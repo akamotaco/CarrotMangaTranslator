@@ -57,13 +57,13 @@ describe("GeneralSettingsPanel", () => {
     ).toBeTruthy();
   });
 
-  it("uses a 1% to 10% wheel zoom slider", async () => {
+  it("uses a 1% to 50% wheel zoom slider", async () => {
     await appI18n.changeLanguage("ko");
     const onChange = vi.fn();
     render(
       <GeneralSettingsPanel
         locale="ko"
-        wheelZoomSensitivityPercent={1}
+        wheelZoomSensitivityPercent={20}
         disabled={false}
         onLocaleChange={() => undefined}
         onWheelZoomSensitivityPercentChange={onChange}
@@ -72,11 +72,11 @@ describe("GeneralSettingsPanel", () => {
     const slider = screen.getByRole("slider", { name: "휠 줌 민감도" });
     expect(slider).toMatchObject({
       min: "1",
-      max: "10",
+      max: "50",
       step: "1",
-      value: "1",
+      value: "20",
     });
-    fireEvent.change(slider, { target: { value: "10" } });
-    expect(onChange).toHaveBeenCalledWith(10);
+    fireEvent.change(slider, { target: { value: "30" } });
+    expect(onChange).toHaveBeenCalledWith(30);
   });
 });

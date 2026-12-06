@@ -12,6 +12,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MangaPage } from "../src/shared/libraryTypes";
 import { AppWorkspace } from "../src/renderer/src/components/AppWorkspace";
+import { useWorkspaceZoomControls } from "../src/renderer/src/app/session/useWorkspaceZoomControls";
 import {
   FontsContext,
   type FontsContextValue,
@@ -563,6 +564,69 @@ describe("AppWorkspace scroll reset", () => {
 
     expect(document.activeElement).toBe(workspace);
   });
+
+  it("resets scroll origin when switching to 100% or fit-width after panning or contain", () => {
+    const refs = makeWorkspaceRefs();
+    const baseProps = makeWorkspaceProps({
+      refs,
+      selectedPage: { ...makePage("page-1"), width: 1000, height: 1600 },
+      selectedPageImageDataUrl: PAGE_1_IMAGE,
+      selectedPageImagePageId: "page-1",
+    });
+    render(withFonts(<WorkspaceFitModeHarness props={baseProps} />));
+    const workspace = screen.getByLabelText("읽기 영역") as HTMLElement;
+    let clientWidth = 800;
+    let clientHeight = 600;
+    Object.defineProperties(workspace, {
+      clientHeight: { configurable: true, get: () => clientHeight },
+      clientWidth: { configurable: true, get: () => clientWidth },
+    });
+
+    act(() => ResizeObserverStub.emit());
+    expect(workspace.scrollLeft).toBe(0);
+    expect(workspace.scrollTop).toBe(0);
+
+    // Trigger fit-width ("sw") via radial menu from contain.
+    dragRadialMenu(workspace, 400, 300, 320, 380);
+    expect(workspace.scrollLeft).toBe(400);
+    expect(workspace.scrollTop).toBe(300);
+
+    // Scrollbars shrink the viewport right after overflow:auto activates.
+    clientWidth = 785;
+    clientHeight = 585;
+    act(() => ResizeObserverStub.emit());
+    expect(workspace.scrollLeft).toBe(393);
+    expect(workspace.scrollTop).toBe(293);
+
+    // User scrolls down, returns to contain (pageFits=true), then re-enters fit-width.
+    workspace.scrollLeft = 420;
+    workspace.scrollTop = 950;
+    dragRadialMenu(workspace, 400, 300, 320, 220); // "nw" = contain
+    clientWidth = 800;
+    clientHeight = 600;
+    act(() => ResizeObserverStub.emit());
+    expect(workspace.scrollLeft).toBe(0);
+    expect(workspace.scrollTop).toBe(0);
+
+    // Switching back to 100% ("ne") must align to scrollOrigin, not stay at (0, 0).
+    dragRadialMenu(workspace, 400, 300, 480, 220); // "ne" = actual (100%)
+    expect(workspace.scrollLeft).toBe(400);
+    expect(workspace.scrollTop).toBe(300);
+
+    // Pan away in 100%, then switch to fit-width ("sw") even though both share origin (400, 300).
+    workspace.scrollLeft = 680;
+    workspace.scrollTop = 820;
+    dragRadialMenu(workspace, 400, 300, 320, 380); // "sw" = width
+    expect(workspace.scrollLeft).toBe(400);
+    expect(workspace.scrollTop).toBe(300);
+
+    // Pan away in fit-width, then re-apply fit-width ("sw") via radial menu.
+    workspace.scrollLeft = 510;
+    workspace.scrollTop = 740;
+    dragRadialMenu(workspace, 400, 300, 320, 380); // "sw" = width again
+    expect(workspace.scrollLeft).toBe(400);
+    expect(workspace.scrollTop).toBe(300);
+  });
 });
 
 class ResizeObserverStub {
@@ -606,6 +670,56 @@ type WorkspaceRefs = {
 
 function renderWorkspace(props: AppWorkspaceProps) {
   return render(withFonts(<AppWorkspace {...props} />));
+}
+
+function WorkspaceFitModeHarness({
+  props,
+}: {
+  props: AppWorkspaceProps;
+}): React.JSX.Element {
+  const zoom = useWorkspaceZoomControls();
+  return (
+    <AppWorkspace
+      {...props}
+      onChangeWorkspaceFitMode={zoom.setWorkspaceFitMode}
+      onChangeWorkspaceZoom={zoom.changeWorkspaceZoom}
+      onResetWorkspaceZoom={zoom.resetWorkspaceZoom}
+      onZoomInWorkspace={zoom.zoomInWorkspace}
+      onZoomOutWorkspace={zoom.zoomOutWorkspace}
+      workspaceFitMode={zoom.workspaceFitMode}
+      workspaceFitRequestId={zoom.workspaceFitRequestId}
+      workspaceZoom={zoom.workspaceZoom}
+    />
+  );
+}
+
+function dragRadialMenu(
+  viewport: HTMLElement,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+): void {
+  fireEvent.pointerDown(viewport, {
+    button: 2,
+    buttons: 2,
+    clientX: startX,
+    clientY: startY,
+    pointerId: 1,
+  });
+  fireEvent.pointerMove(window, {
+    buttons: 2,
+    clientX: endX,
+    clientY: endY,
+    pointerId: 1,
+  });
+  fireEvent.pointerUp(window, {
+    button: 2,
+    buttons: 0,
+    clientX: endX,
+    clientY: endY,
+    pointerId: 1,
+  });
 }
 
 function WorkspaceToolTransitionHarness({

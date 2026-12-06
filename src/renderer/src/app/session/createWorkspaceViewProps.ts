@@ -13,6 +13,7 @@ export function createWorkspaceViewProps(
   | "showBlockChrome"
   | "showTextBlocks"
   | "workspaceFitMode"
+  | "workspaceFitRequestId"
   | "workspaceZoom"
 > {
   return {
@@ -24,6 +25,7 @@ export function createWorkspaceViewProps(
     showBlockChrome: uiState.showBlockChrome,
     showTextBlocks: uiState.showTextBlocks,
     workspaceFitMode: uiState.workspaceFitMode,
+    workspaceFitRequestId: uiState.workspaceFitRequestId,
     workspaceZoom: uiState.workspaceZoom,
   };
 }

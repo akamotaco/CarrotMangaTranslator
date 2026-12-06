@@ -18,8 +18,12 @@ export type AppWorkspaceProps = {
   workspacePanelRef: React.RefObject<HTMLElement | null>;
   workspaceZoomControllerRef: React.RefObject<WorkspaceZoomController | null>;
   workspaceFitMode: WorkspaceFitMode;
+  workspaceFitRequestId?: number;
   workspaceZoom: number;
   wheelZoomSensitivityPercent: WheelZoomSensitivityPercent;
+  onChangeWheelZoomSensitivityPercent?: (
+    value: WheelZoomSensitivityPercent,
+  ) => void;
   selectedPage: MangaPage | null;
   selectedPageImageDataUrl: string;
   selectedPageImageLoading?: boolean;
@@ -59,6 +63,10 @@ export type AppWorkspaceProps = {
   onResetWorkspaceZoom: () => void;
   onZoomInWorkspace: () => void;
   onZoomOutWorkspace: () => void;
+  canSelectPreviousPage?: boolean;
+  canSelectNextPage?: boolean;
+  onSelectPreviousPage?: () => void;
+  onSelectNextPage?: () => void;
   onEffectiveScaleChange?: (scale: number) => void;
   onStagePointerMove: ImageStageProps["onStagePointerMove"];
   onStagePointerUp: ImageStageProps["onStagePointerUp"];

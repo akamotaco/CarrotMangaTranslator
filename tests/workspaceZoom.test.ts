@@ -7,6 +7,7 @@ import {
   doesWorkspacePageFit,
   MAX_WORKSPACE_ZOOM,
   MIN_WORKSPACE_ZOOM,
+  stepWheelZoomSensitivityPercent,
   stepWorkspaceZoom,
 } from "../src/renderer/src/lib/workspaceZoom";
 
@@ -22,6 +23,17 @@ describe("clampWorkspaceZoom", () => {
   it("steps both toolbar zoom directions continuously", () => {
     expect(stepWorkspaceZoom(1, "in")).toBe(1.12);
     expect(stepWorkspaceZoom(1.12, "out")).toBe(1);
+  });
+
+  it("steps wheel zoom sensitivity across the configured ladder and clamps bounds", () => {
+    expect(stepWheelZoomSensitivityPercent(20, "up")).toBe(25);
+    expect(stepWheelZoomSensitivityPercent(20, "down")).toBe(15);
+    expect(stepWheelZoomSensitivityPercent(1, "down")).toBe(1);
+    expect(stepWheelZoomSensitivityPercent(1, "up")).toBe(2);
+    expect(stepWheelZoomSensitivityPercent(50, "up")).toBe(50);
+    expect(stepWheelZoomSensitivityPercent(50, "down")).toBe(40);
+    expect(stepWheelZoomSensitivityPercent(7, "up")).toBe(8);
+    expect(stepWheelZoomSensitivityPercent(7, "down")).toBe(5);
   });
 });
 

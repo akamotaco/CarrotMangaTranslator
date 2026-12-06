@@ -222,7 +222,11 @@
       "contain": "Fit screen",
       "width": "Fit width",
       "height": "Fit height",
-      "actual": "Actual size (100%)"
+      "actual": "Actual size (100%)",
+      "wheelZoomStepIncrease": "Increase wheel zoom step",
+      "wheelZoomStepDecrease": "Decrease wheel zoom step",
+      "wheelZoomStepIncreaseShort": "Step +",
+      "wheelZoomStepDecreaseShort": "Step -"
     },
     "originalOpacity": {
       "label": "Original image opacity",

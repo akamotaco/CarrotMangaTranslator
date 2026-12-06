@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CodexPagePreview } from "../../../shared/codexTypesettingProgress";
 import { Button } from "./ui/Button";
 import { IconButton } from "./ui/IconButton";
+import { useMiddleButtonPan } from "../hooks/useMiddleButtonPan";
 import { useContainedPageSize } from "./useContainedPageSize";
 import styles from "./CodexJobPreview.module.css";
 export function CodexPreviewViewer({
@@ -18,6 +19,7 @@ export function CodexPreviewViewer({
   const { t } = useTranslation("components");
   const { viewport, scale, actualScale, drag, setZoom } =
     usePreviewTransform(preview);
+  useMiddleButtonPan(viewport);
   const [regionsVisible, setRegionsVisible] = React.useState(true);
   return (
     <>

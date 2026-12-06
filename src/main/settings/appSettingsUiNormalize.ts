@@ -1,6 +1,9 @@
-import type {
-  AppSettings,
-  WheelZoomSensitivityPercent,
+import {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type AppSettings,
+  type WheelZoomSensitivityPercent,
 } from "../../shared/settingsTypes";
 import { codexTypesettingPreferencesSchema } from "../../shared/codexTypesettingSchemas";
 import { normalizeUiLocale } from "../../shared/uiLocales";
@@ -99,10 +102,10 @@ function resolveWheelZoomSensitivityPercent(
 ): WheelZoomSensitivityPercent {
   return typeof value === "number" &&
     Number.isInteger(value) &&
-    value >= 1 &&
-    value <= 10
+    value >= MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT &&
+    value <= MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT
     ? (value as WheelZoomSensitivityPercent)
-    : (fallback ?? 1);
+    : (fallback ?? DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT);
 }
 
 function resolveTranslationWorkflowDefault(

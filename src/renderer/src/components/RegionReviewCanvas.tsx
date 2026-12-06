@@ -15,6 +15,7 @@ import { CircularBrushCursor } from "./CircularBrushCursor";
 import { useSoundEffectPageEditor } from "./useSoundEffectPageEditor";
 import { useRegionReviewBoxGestures } from "./useRegionReviewBoxGestures";
 import { paintedSelectionSvg } from "../lib/regionReviewSelection";
+import { useMiddleButtonPan } from "../hooks/useMiddleButtonPan";
 
 type Form = ReturnType<typeof useRegionReviewForm>;
 type Props = {
@@ -39,6 +40,7 @@ export function RegionReviewCanvas({
   const { t } = useTranslation("components");
   const stage = React.useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = React.useState<Point | null>(null);
+  useMiddleButtonPan(viewport, { enabled: !props.disabled });
   const drawing = useReviewDrawing(props, stage, viewport);
   const creator = useSoundEffectPageEditor({
     stageRef: stage,

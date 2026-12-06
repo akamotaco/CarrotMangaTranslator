@@ -222,7 +222,11 @@
       "contain": "画面に合わせる",
       "width": "横幅に合わせる",
       "height": "高さに合わせる",
-      "actual": "原寸 (100%)"
+      "actual": "原寸 (100%)",
+      "wheelZoomStepIncrease": "ホイールズーム倍率を上げる",
+      "wheelZoomStepDecrease": "ホイールズーム倍率を下げる",
+      "wheelZoomStepIncreaseShort": "倍率 +",
+      "wheelZoomStepDecreaseShort": "倍率 -"
     },
     "originalOpacity": {
       "label": "元画像の不透明度",

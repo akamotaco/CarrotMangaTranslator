@@ -81,82 +81,53 @@ export function useSettingsFormState(
 function useSettingsFormSetters(
   setValues: React.Dispatch<React.SetStateAction<SettingsFormValues>>,
 ): SettingsFormSetters {
-  return React.useMemo(
-    () => ({
-      setUiLocale: createFormFieldDispatch(setValues, "uiLocale"),
-      setWheelZoomSensitivityPercent: createFormFieldDispatch(
-        setValues,
-        "wheelZoomSensitivityPercent",
-      ),
+  return React.useMemo(() => {
+    const field = <K extends keyof SettingsFormValues>(key: K) =>
+      createFormFieldDispatch(setValues, key);
+    return {
+      setUiLocale: field("uiLocale"),
+      setWheelZoomSensitivityPercent: field("wheelZoomSensitivityPercent"),
       setModelProvider: createModelProviderDispatch(setValues),
-      setSourceLanguage: createFormFieldDispatch(setValues, "sourceLanguage"),
-      setTargetLanguage: createFormFieldDispatch(setValues, "targetLanguage"),
-      setModelSource: createFormFieldDispatch(setValues, "modelSource"),
-      setSelectedPreset: createFormFieldDispatch(setValues, "selectedPreset"),
-      setCustomModelRepo: createFormFieldDispatch(setValues, "customModelRepo"),
-      setCustomModelFile: createFormFieldDispatch(setValues, "customModelFile"),
-      setLocalModelPath: createFormFieldDispatch(setValues, "localModelPath"),
-      setLocalMmprojPath: createFormFieldDispatch(setValues, "localMmprojPath"),
-      setCustomVramMode: createFormFieldDispatch(setValues, "customVramMode"),
+      setSourceLanguage: field("sourceLanguage"),
+      setTargetLanguage: field("targetLanguage"),
+      setModelSource: field("modelSource"),
+      setSelectedPreset: field("selectedPreset"),
+      setCustomModelRepo: field("customModelRepo"),
+      setCustomModelFile: field("customModelFile"),
+      setLocalModelPath: field("localModelPath"),
+      setLocalMmprojPath: field("localMmprojPath"),
+      setCustomVramMode: field("customVramMode"),
       ...createGemmaFormSetters(setValues),
-      setLlamaRuntimeProfile: createFormFieldDispatch(
-        setValues,
-        "llamaRuntimeProfile",
-      ),
-      setAllowUnsafeUnifiedMemory: createFormFieldDispatch(
-        setValues,
-        "allowUnsafeUnifiedMemory",
-      ),
-      setImageReview: createFormFieldDispatch(setValues, "imageReview"),
-      setClaudeModel: createFormFieldDispatch(setValues, "claudeModel"),
-      setClaudeEffort: createFormFieldDispatch(setValues, "claudeEffort"),
-      setCodexModel: createFormFieldDispatch(setValues, "codexModel"),
-      setCodexImageModel: createFormFieldDispatch(setValues, "codexImageModel"),
-      setCodexImageGenerationModel: createFormFieldDispatch(
-        setValues,
-        "codexImageGenerationModel",
-      ),
-      setCodexReasoningEffort: createFormFieldDispatch(
-        setValues,
-        "codexReasoningEffort",
-      ),
-      setCodexImageReasoningEffort: createFormFieldDispatch(
-        setValues,
-        "codexImageReasoningEffort",
-      ),
+      setLlamaRuntimeProfile: field("llamaRuntimeProfile"),
+      setAllowUnsafeUnifiedMemory: field("allowUnsafeUnifiedMemory"),
+      setImageReview: field("imageReview"),
+      setClaudeModel: field("claudeModel"),
+      setClaudeEffort: field("claudeEffort"),
+      setCodexModel: field("codexModel"),
+      setCodexImageModel: field("codexImageModel"),
+      setCodexImageGenerationModel: field("codexImageGenerationModel"),
+      setCodexReasoningEffort: field("codexReasoningEffort"),
+      setCodexImageReasoningEffort: field("codexImageReasoningEffort"),
       ...createResearchFormSetters(setValues),
       ...createApiFormSetters(setValues),
-      setGraphicsGpuPreference: createFormFieldDispatch(
-        setValues,
-        "graphicsGpuPreference",
-      ),
-      setComputeGpuIndex: createFormFieldDispatch(setValues, "computeGpuIndex"),
-      setOcrDevice: createFormFieldDispatch(setValues, "ocrDevice"),
-      setOcrPipeline: createFormFieldDispatch(setValues, "ocrPipeline"),
-      setHunyuanOcr: createFormFieldDispatch(setValues, "hunyuanOcr"),
-      setOcrGpuBackend: createFormFieldDispatch(setValues, "ocrGpuBackend"),
-      setOcrQualityMode: createFormFieldDispatch(setValues, "ocrQualityMode"),
-      setInpaintingModel: createFormFieldDispatch(setValues, "inpaintingModel"),
-      setFluxBackend: createFormFieldDispatch(setValues, "fluxBackend"),
-      setFluxMode: createFormFieldDispatch(setValues, "fluxMode"),
-      setQwenMode: createFormFieldDispatch(setValues, "qwenMode"),
-      setKeepInpaintingModelLoaded: createFormFieldDispatch(
-        setValues,
-        "keepInpaintingModelLoaded",
-      ),
-      setAllowUnsafeLowMemoryFlux: createFormFieldDispatch(
-        setValues,
-        "allowUnsafeLowMemoryFlux",
-      ),
-      setBubbleLayoutPaddingRatio: createFormFieldDispatch(
-        setValues,
-        "bubbleLayoutPaddingRatio",
-      ),
-      setMaxTokens: createFormFieldDispatch(setValues, "maxTokens"),
-      setContextTokens: createFormFieldDispatch(setValues, "contextTokens"),
-    }),
-    [setValues],
-  );
+      setGraphicsGpuPreference: field("graphicsGpuPreference"),
+      setComputeGpuIndex: field("computeGpuIndex"),
+      setOcrDevice: field("ocrDevice"),
+      setOcrPipeline: field("ocrPipeline"),
+      setHunyuanOcr: field("hunyuanOcr"),
+      setOcrGpuBackend: field("ocrGpuBackend"),
+      setOcrQualityMode: field("ocrQualityMode"),
+      setInpaintingModel: field("inpaintingModel"),
+      setFluxBackend: field("fluxBackend"),
+      setFluxMode: field("fluxMode"),
+      setQwenMode: field("qwenMode"),
+      setKeepInpaintingModelLoaded: field("keepInpaintingModelLoaded"),
+      setAllowUnsafeLowMemoryFlux: field("allowUnsafeLowMemoryFlux"),
+      setBubbleLayoutPaddingRatio: field("bubbleLayoutPaddingRatio"),
+      setMaxTokens: field("maxTokens"),
+      setContextTokens: field("contextTokens"),
+    };
+  }, [setValues]);
 }
 
 function createGemmaFormSetters(

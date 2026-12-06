@@ -22,16 +22,18 @@ afterEach(() => {
 });
 
 describe("workspace zoom controller", () => {
-  it("maps a physical wheel notch to the configured 1% through 10% change", () => {
-    expect(resolveWheelZoomRatio(1)).toBeGreaterThan(1);
-    expect(resolveWheelZoomRatio(1)).toBeLessThan(1.001);
-    expect(resolveWheelZoomRatio(100)).toBeCloseTo(1.01, 6);
-    expect(resolveWheelZoomRatio(200)).toBeCloseTo(1.01 ** 2, 6);
+  it("maps a physical wheel notch to the configured 1% through 50% change", () => {
+    expect(resolveWheelZoomRatio(1, 1)).toBeGreaterThan(1);
+    expect(resolveWheelZoomRatio(1, 1)).toBeLessThan(1.001);
+    expect(resolveWheelZoomRatio(100, 1)).toBeCloseTo(1.01, 6);
+    expect(resolveWheelZoomRatio(200, 1)).toBeCloseTo(1.01 ** 2, 6);
+    expect(resolveWheelZoomRatio(100)).toBeCloseTo(1.2, 6);
     expect(resolveWheelZoomRatio(100, 5)).toBeCloseTo(1.05, 6);
-    expect(resolveWheelZoomRatio(100, 10)).toBeCloseTo(1.1, 6);
-    expect(resolveWheelZoomRatio(100, 0)).toBeCloseTo(1.01, 6);
-    expect(resolveWheelZoomRatio(100, 11)).toBeCloseTo(1.01, 6);
-    expect(resolveWheelZoomRatio(100, 2.5)).toBeCloseTo(1.01, 6);
+    expect(resolveWheelZoomRatio(100, 20)).toBeCloseTo(1.2, 6);
+    expect(resolveWheelZoomRatio(100, 50)).toBeCloseTo(1.5, 6);
+    expect(resolveWheelZoomRatio(100, 0)).toBeCloseTo(1.2, 6);
+    expect(resolveWheelZoomRatio(100, 51)).toBeCloseTo(1.2, 6);
+    expect(resolveWheelZoomRatio(100, 2.5)).toBeCloseTo(1.2, 6);
     expect(resolveWheelZoomRatio(Number.NaN)).toBe(1);
   });
 
@@ -228,10 +230,10 @@ describe("workspace zoom controller", () => {
         direction: "out",
       }),
     );
-    expect(result.current).toBeCloseTo(1.12 / 1.01, 4);
+    expect(result.current).toBeCloseTo(1.12 / 1.2, 4);
 
     act(() => controllerRef.current?.zoomOutAtViewport());
-    expect(result.current).toBeCloseTo(1 / 1.01, 4);
+    expect(result.current).toBeCloseTo(1 / 1.2, 4);
 
     act(() => controllerRef.current?.resetAtViewport());
     expect(result.current).toBe(1);

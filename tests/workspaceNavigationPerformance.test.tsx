@@ -124,6 +124,30 @@ describe("workspace navigation performance", () => {
     expect(zoomOut).toHaveBeenCalledTimes(1);
   });
 
+  it("zooms with bare mouse wheel by default without triggering page navigation", () => {
+    const frames = installAnimationFrameController();
+    const zoomIn = vi.fn();
+    const zoomOut = vi.fn();
+    render(<WheelHarness zoomIn={zoomIn} zoomOut={zoomOut} />);
+    const panel = screen.getByTestId("wheel-panel");
+    const pageNavigation = vi.fn();
+    panel.addEventListener("wheel", (event) => {
+      if (!event.defaultPrevented) {
+        pageNavigation();
+      }
+    });
+
+    fireEvent.wheel(panel, { deltaY: -100 });
+    expect(pageNavigation).not.toHaveBeenCalled();
+    act(() => frames.flush());
+    expect(zoomIn).toHaveBeenCalledOnce();
+
+    fireEvent.wheel(panel, { deltaY: 100 });
+    expect(pageNavigation).not.toHaveBeenCalled();
+    act(() => frames.flush());
+    expect(zoomOut).toHaveBeenCalledOnce();
+  });
+
   it("consumes matching bare and modified wheel bindings before page navigation", () => {
     const frames = installAnimationFrameController();
     const zoomIn = vi.fn();

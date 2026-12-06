@@ -63,6 +63,7 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
       "ctrl+numpadadd",
       "ctrl+add",
       "ctrl++",
+      "wheelup",
       "ctrl+wheelup",
     ],
     allowInEditable: true,
@@ -76,6 +77,7 @@ export const SHORTCUT_ACTIONS: ShortcutActionDef[] = [
     defaultAlternateCombos: [
       "numpadsubtract",
       "ctrl+numpadsubtract",
+      "wheeldown",
       "ctrl+wheeldown",
     ],
     allowInEditable: true,

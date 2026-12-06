@@ -4,6 +4,12 @@
  * testing keep matching the rendered image and the workspace can scroll.
  */
 
+import {
+  MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type WheelZoomSensitivityPercent,
+} from "../../../shared/settingsTypes";
+
 export const MIN_WORKSPACE_ZOOM = 0.5;
 export const MAX_WORKSPACE_ZOOM = 4;
 /** Toolbar/keyboard step; wheel gestures use a finer continuous ratio. */
@@ -20,6 +26,31 @@ export function clampWorkspaceZoom(value: number): number {
   const precision = 10 ** WORKSPACE_ZOOM_PRECISION;
   const continuous = Math.round(value * precision) / precision;
   return Math.min(MAX_WORKSPACE_ZOOM, Math.max(MIN_WORKSPACE_ZOOM, continuous));
+}
+
+export const WHEEL_ZOOM_SENSITIVITY_STEPS = [
+  1, 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50,
+] as const;
+
+export function stepWheelZoomSensitivityPercent(
+  current: WheelZoomSensitivityPercent,
+  direction: "up" | "down",
+): WheelZoomSensitivityPercent {
+  const clamped = Math.min(
+    MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+    Math.max(MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT, Math.round(current)),
+  );
+  if (direction === "up") {
+    return (
+      WHEEL_ZOOM_SENSITIVITY_STEPS.find((step) => step > clamped) ??
+      MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT
+    );
+  }
+  for (let i = WHEEL_ZOOM_SENSITIVITY_STEPS.length - 1; i >= 0; i -= 1) {
+    const step = WHEEL_ZOOM_SENSITIVITY_STEPS[i];
+    if (step !== undefined && step < clamped) return step;
+  }
+  return MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT;
 }
 
 export function stepWorkspaceZoom(

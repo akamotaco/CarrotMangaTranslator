@@ -5,7 +5,11 @@ import {
   DEFAULT_CODEX_REASONING_EFFORT,
   DEFAULT_MODEL_SOURCE,
 } from "../../shared/modelPresets";
-import type { AppSettings, OcrPipeline } from "../../shared/settingsTypes";
+import {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type AppSettings,
+  type OcrPipeline,
+} from "../../shared/settingsTypes";
 import { DEFAULT_BUBBLE_LAYOUT_PADDING_RATIO } from "../../shared/bubbleLayoutSettings";
 import { DEFAULT_BLOCK_FORMAT_DEFAULTS } from "../../shared/blockFormat";
 import {
@@ -298,7 +302,7 @@ function resolveDefaultUiSettings(
     eraseOriginalWorkflowDefault: false,
     bubbleLayoutWorkflowDefault: true,
     codexErasureDefault: false,
-    wheelZoomSensitivityPercent: 1,
+    wheelZoomSensitivityPercent: DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
     hayaiTranslationUi: "workflow",
     blockReadingSize: 15,
     checkUpdatesOnStartup: true,

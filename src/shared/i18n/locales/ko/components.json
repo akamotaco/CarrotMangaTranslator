@@ -222,7 +222,11 @@
       "contain": "화면 맞춤",
       "width": "가로 맞춤",
       "height": "세로 맞춤",
-      "actual": "원본 크기 (100%)"
+      "actual": "원본 크기 (100%)",
+      "wheelZoomStepIncrease": "휠 확대·축소 비율 높이기",
+      "wheelZoomStepDecrease": "휠 확대·축소 비율 낮추기",
+      "wheelZoomStepIncreaseShort": "비율 +",
+      "wheelZoomStepDecreaseShort": "비율 -"
     },
     "originalOpacity": {
       "label": "원본 이미지 불투명도",

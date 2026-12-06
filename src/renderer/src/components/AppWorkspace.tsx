@@ -4,10 +4,12 @@ import { useTranslation } from "react-i18next";
 import { StageToolbar } from "./StageToolbar";
 import { useWorkspaceZoomStyle } from "../hooks/useWorkspaceZoomStyle";
 import { useEventCallback } from "../hooks/useEventCallback";
-import type { WorkspaceScrollOrigin } from "../lib/workspaceZoom";
+import { useMiddleButtonPan } from "../hooks/useMiddleButtonPan";
+import { useWorkspaceScrollSync } from "../hooks/useWorkspaceScrollSync";
 import type { AppWorkspaceProps } from "./appWorkspaceTypes";
 import { BubbleLayoutContextBar } from "./BubbleLayoutContextBar";
 import { WorkspaceContent } from "./WorkspaceContent";
+import { WorkspaceRadialMenu } from "./WorkspaceRadialMenu";
 import { useWorkspaceZoomController } from "../hooks/useWorkspaceZoomController";
 
 export function AppWorkspace(props: AppWorkspaceProps): React.JSX.Element {
@@ -27,28 +29,20 @@ export function AppWorkspace(props: AppWorkspaceProps): React.JSX.Element {
       onEffectiveScaleChange?.(zoomStyle.effectiveScale);
     }
   }, [onEffectiveScaleChange, zoomStyle.effectiveScale]);
-  useResetWorkspaceScrollOnRenderedPage({
+  useWorkspaceScrollSync({
+    fitMode: props.workspaceFitMode,
+    fitRequestId: props.workspaceFitRequestId ?? 0,
     layoutReady: zoomStyle.effectiveScale !== null,
+    pageFits: zoomStyle.pageFits,
     scrollOrigin: zoomStyle.scrollOrigin,
     pageId: props.selectedPage?.id ?? null,
     renderedImagePageId: props.selectedPageImagePageId,
     workspacePanelRef,
   });
-  React.useLayoutEffect(() => {
-    const panel = workspacePanelRef.current;
-    if (zoomStyle.pageFits && panel) {
-      panel.scrollTop = 0;
-      panel.scrollLeft = 0;
-    }
-  }, [
-    props.selectedPage?.id,
-    workspacePanelRef,
-    zoomStyle.effectiveScale,
-    zoomStyle.pageFits,
-  ]);
   useWorkspaceZoomController({
     controllerRef: props.workspaceZoomControllerRef,
     fitMode: props.workspaceFitMode,
+    fitRequestId: props.workspaceFitRequestId ?? 0,
     imageRef: props.imageRef,
     layoutHeight: zoomStyle.imageSize?.height ?? null,
     layoutWidth: zoomStyle.imageSize?.width ?? null,
@@ -60,6 +54,9 @@ export function AppWorkspace(props: AppWorkspaceProps): React.JSX.Element {
     selectedBlockIds: props.selectedBlockIds,
     wheelZoomSensitivityPercent: props.wheelZoomSensitivityPercent,
     zoom: props.workspaceZoom,
+  });
+  useMiddleButtonPan(workspacePanelRef, {
+    enabled: Boolean(props.selectedPage),
   });
   const stableProps: AppWorkspaceProps = {
     ...props,
@@ -112,6 +109,22 @@ function WorkspaceCanvasViewport({
         <WorkspaceContent {...stableProps} />
       </div>
       {props.selectedPage ? <WorkspaceCanvasChrome props={props} /> : null}
+      <WorkspaceRadialMenu
+        canSelectNextPage={props.canSelectNextPage}
+        canSelectPreviousPage={props.canSelectPreviousPage}
+        effectiveScale={zoomStyle.effectiveScale}
+        enabled={Boolean(props.selectedPage)}
+        fitMode={props.workspaceFitMode}
+        onChangeFitMode={props.onChangeWorkspaceFitMode}
+        onChangeWheelZoomSensitivityPercent={
+          props.onChangeWheelZoomSensitivityPercent
+        }
+        onSelectNextPage={props.onSelectNextPage}
+        onSelectPreviousPage={props.onSelectPreviousPage}
+        wheelZoomSensitivityPercent={props.wheelZoomSensitivityPercent}
+        workspacePanelRef={workspacePanelRef}
+        workspaceZoom={props.workspaceZoom}
+      />
     </div>
   );
 }
@@ -234,127 +247,4 @@ function useStableWorkspaceActions(
       onWarpTransformCommit,
     ],
   );
-}
-
-function useResetWorkspaceScrollOnRenderedPage({
-  layoutReady,
-  scrollOrigin,
-  pageId,
-  renderedImagePageId,
-  workspacePanelRef,
-}: {
-  layoutReady: boolean;
-  scrollOrigin: WorkspaceScrollOrigin | null;
-  pageId: string | null;
-  renderedImagePageId: string | null;
-  workspacePanelRef: React.RefObject<HTMLElement | null>;
-}): void {
-  const lastResetPageIdRef = React.useRef<string | null>(null);
-  const pendingLayoutRetryPageIdRef = React.useRef<string | null>(null);
-  const lastScrollOriginRef = React.useRef<
-    (WorkspaceScrollOrigin & { pageId: string }) | null
-  >(null);
-
-  React.useLayoutEffect(() => {
-    syncWorkspaceScroll({
-      lastResetPageIdRef,
-      lastScrollOriginRef,
-      layoutReady,
-      pageId,
-      pendingLayoutRetryPageIdRef,
-      renderedImagePageId,
-      scrollOrigin,
-      workspacePanelRef,
-    });
-  }, [
-    layoutReady,
-    pageId,
-    renderedImagePageId,
-    scrollOrigin,
-    workspacePanelRef,
-  ]);
-}
-
-type MutableValueRef<T> = { current: T };
-
-type WorkspaceScrollSyncInput = {
-  lastResetPageIdRef: MutableValueRef<string | null>;
-  lastScrollOriginRef: MutableValueRef<
-    (WorkspaceScrollOrigin & { pageId: string }) | null
-  >;
-  layoutReady: boolean;
-  pageId: string | null;
-  pendingLayoutRetryPageIdRef: MutableValueRef<string | null>;
-  renderedImagePageId: string | null;
-  scrollOrigin: WorkspaceScrollOrigin | null;
-  workspacePanelRef: React.RefObject<HTMLElement | null>;
-};
-
-function syncWorkspaceScroll(input: WorkspaceScrollSyncInput): void {
-  if (!input.pageId) {
-    clearWorkspaceScrollSync(input);
-    return;
-  }
-  if (input.renderedImagePageId !== input.pageId) return;
-  if (!shouldSyncWorkspaceScroll(input, input.pageId)) return;
-  const panel = input.workspacePanelRef.current;
-  if (panel) {
-    panel.scrollTop = input.scrollOrigin?.y ?? 0;
-    panel.scrollLeft = input.scrollOrigin?.x ?? 0;
-  }
-  recordWorkspaceScrollSync(input, input.pageId);
-}
-
-function clearWorkspaceScrollSync(input: WorkspaceScrollSyncInput): void {
-  input.lastResetPageIdRef.current = null;
-  input.pendingLayoutRetryPageIdRef.current = null;
-  input.lastScrollOriginRef.current = null;
-}
-
-function shouldSyncWorkspaceScroll(
-  input: WorkspaceScrollSyncInput,
-  pageId: string,
-): boolean {
-  if (input.lastResetPageIdRef.current !== pageId) return true;
-  if (
-    input.layoutReady &&
-    input.pendingLayoutRetryPageIdRef.current === pageId
-  ) {
-    return true;
-  }
-  return didWorkspaceScrollOriginChange(input, pageId);
-}
-
-function didWorkspaceScrollOriginChange(
-  input: WorkspaceScrollSyncInput,
-  pageId: string,
-): boolean {
-  if (!input.layoutReady || !input.scrollOrigin) return false;
-  const previous = input.lastScrollOriginRef.current;
-  if (!previous || previous.pageId !== pageId) return false;
-  const originChanged =
-    previous.x !== input.scrollOrigin.x || previous.y !== input.scrollOrigin.y;
-  if (!originChanged) return false;
-  const panel = input.workspacePanelRef.current;
-  if (!panel) return true;
-  // Follow a layout-origin change only while the camera is still at the last
-  // origin that this hook set. A zoom anchor or a user pan deliberately moves
-  // away from that point; a later ResizeObserver pass (for example when
-  // scrollbars appear) must not overwrite that camera position.
-  return (
-    Math.abs(panel.scrollLeft - previous.x) < 0.5 &&
-    Math.abs(panel.scrollTop - previous.y) < 0.5
-  );
-}
-
-function recordWorkspaceScrollSync(
-  input: WorkspaceScrollSyncInput,
-  pageId: string,
-): void {
-  input.lastResetPageIdRef.current = pageId;
-  input.pendingLayoutRetryPageIdRef.current = input.layoutReady ? null : pageId;
-  input.lastScrollOriginRef.current =
-    input.layoutReady && input.scrollOrigin
-      ? { ...input.scrollOrigin, pageId }
-      : null;
 }

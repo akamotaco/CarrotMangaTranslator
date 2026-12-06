@@ -152,6 +152,7 @@ function beginBlockPointerDrag({
   if (
     !stage ||
     !page ||
+    event.button !== 0 ||
     options.regionSelectionActive ||
     options.inpaintingToolActive
   ) {

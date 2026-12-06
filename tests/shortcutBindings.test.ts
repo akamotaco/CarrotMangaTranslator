@@ -273,15 +273,17 @@ describe("shortcut binding resolution", () => {
     expect(bindings.get("ctrl+y")).toBe("history-redo");
   });
 
-  it("binds workspace zoom to main, numpad, and ctrl-wheel defaults", () => {
+  it("binds workspace zoom to main, numpad, bare wheel, and ctrl-wheel defaults", () => {
     const bindings = resolveBindings({});
     expect(bindings.get("ctrl+=")).toBe("zoom-in");
     expect(bindings.get("numpadadd")).toBe("zoom-in");
     expect(bindings.get("ctrl+numpadadd")).toBe("zoom-in");
+    expect(bindings.get("wheelup")).toBe("zoom-in");
     expect(bindings.get("ctrl+wheelup")).toBe("zoom-in");
     expect(bindings.get("ctrl+-")).toBe("zoom-out");
     expect(bindings.get("numpadsubtract")).toBe("zoom-out");
     expect(bindings.get("ctrl+numpadsubtract")).toBe("zoom-out");
+    expect(bindings.get("wheeldown")).toBe("zoom-out");
     expect(bindings.get("ctrl+wheeldown")).toBe("zoom-out");
     expect(bindings.get("ctrl+0")).toBe("zoom-reset");
   });

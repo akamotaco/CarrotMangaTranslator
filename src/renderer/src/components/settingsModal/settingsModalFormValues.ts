@@ -6,24 +6,25 @@ import {
   type GemmaSamplingSettings,
 } from "../../../../shared/gemmaSamplingSettings";
 import type { CodexImageGenerationModel } from "../../../../shared/codexSettings";
-import type {
-  ApiReasoningEffort,
-  AppSettings,
-  CodexReasoningEffort,
-  FluxBackend,
-  FluxMode,
-  GemmaVramMode,
-  InpaintingModel,
-  LlamaRuntimeProfile,
-  ModelProvider,
-  ModelSource,
-  OcrDevice,
-  OcrGpuBackend,
-  OcrPipeline,
-  OcrQualityMode,
-  QwenMode,
-  UiLocale,
-  WheelZoomSensitivityPercent,
+import {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type ApiReasoningEffort,
+  type AppSettings,
+  type CodexReasoningEffort,
+  type FluxBackend,
+  type FluxMode,
+  type GemmaVramMode,
+  type InpaintingModel,
+  type LlamaRuntimeProfile,
+  type ModelProvider,
+  type ModelSource,
+  type OcrDevice,
+  type OcrGpuBackend,
+  type OcrPipeline,
+  type OcrQualityMode,
+  type QwenMode,
+  type UiLocale,
+  type WheelZoomSensitivityPercent,
 } from "../../../../shared/settingsTypes";
 import type {
   ResearchGemmaPreset,
@@ -216,7 +217,9 @@ function resolveGeneralFormValues(
 > {
   return {
     uiLocale: normalizeUiLocale(settings.ui?.locale, DEFAULT_UI_LOCALE),
-    wheelZoomSensitivityPercent: settings.ui?.wheelZoomSensitivityPercent ?? 1,
+    wheelZoomSensitivityPercent:
+      settings.ui?.wheelZoomSensitivityPercent ??
+      DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
     modelProvider: settings.modelProvider,
     sourceLanguage: normalizeSourceLanguageCode(
       settings.translation?.sourceLanguage,

@@ -222,7 +222,11 @@
       "contain": "符合視窗",
       "width": "符合寬度",
       "height": "符合高度",
-      "actual": "原始大小 (100%)"
+      "actual": "原始大小 (100%)",
+      "wheelZoomStepIncrease": "提高滾輪縮放比例",
+      "wheelZoomStepDecrease": "降低滾輪縮放比例",
+      "wheelZoomStepIncreaseShort": "比例 +",
+      "wheelZoomStepDecreaseShort": "比例 -"
     },
     "originalOpacity": {
       "label": "原圖不透明度",

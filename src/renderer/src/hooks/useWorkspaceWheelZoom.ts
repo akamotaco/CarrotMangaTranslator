@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type RefObject } from "react";
 import type { KeybindingOverrides } from "../../../shared/shortcutSettings";
+import { isEditableTarget } from "../lib/appHelpers";
 import { comboFromWheelEvent } from "../lib/shortcuts/comboFromEvent";
 import { resolveBindings } from "../lib/shortcuts/shortcutBindingResolution";
 import type { WorkspaceWheelZoomGesture } from "../lib/workspaceZoom";
@@ -62,6 +63,9 @@ export function useWorkspaceWheelZoom({
       });
     };
     const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey && !event.metaKey && isEditableTarget(event.target)) {
+        return;
+      }
       const action = resolveZoomAction(event);
       if (!action) {
         // Never let an unbound or reassigned workspace gesture fall through to

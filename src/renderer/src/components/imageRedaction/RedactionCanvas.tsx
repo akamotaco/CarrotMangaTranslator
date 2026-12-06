@@ -15,6 +15,7 @@ import { useRedactionGestures } from "./useRedactionGestures";
 import { useRedactionViewport } from "./useRedactionViewport";
 import { useRedactionMaskWindow } from "./useRedactionMaskWindow";
 import type { RedactionMaskWindow } from "./redactionMaskWindow";
+import { useMiddleButtonPan } from "../../hooks/useMiddleButtonPan";
 import styles from "./RedactionWorkspace.module.css";
 
 type Props = {
@@ -32,6 +33,7 @@ export function RedactionCanvas(props: Props): React.JSX.Element {
   const { state, commit } = form;
   const document = state.documents[page.id];
   const { viewportRef, stageRef, zoom, onScroll } = useCanvasViewport(props);
+  useMiddleButtonPan(viewportRef, { enabled: !form.busy });
   const window = useRedactionMaskWindow(viewportRef, stageRef, page, zoom);
   const { image, readiness, inspection } = useRedactionCanvasImage({
     ...props,

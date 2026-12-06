@@ -5,23 +5,23 @@ import { createOriginalImageOpacityProps } from "./createOriginalImageOpacityPro
 import { createWorkspaceSoundEffectReviewProps } from "./createSoundEffectReviewViewProps";
 import { createWorkspaceViewProps } from "./createWorkspaceViewProps";
 import { isWorkspaceJobActive } from "./workspaceActivity";
+import {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+  type WheelZoomSensitivityPercent,
+} from "../../../../shared/settingsTypes";
+import { resolveAdjacentPageId } from "../../lib/pageNavigation";
 
-export function createWorkspaceProps({
-  blockEditingActions,
-  commandRegistry,
-  core,
-  derivedState,
-  inpaintingBridge,
-  libraryActions,
-  pointerHandlers,
-  settingsDialog,
-  uiState,
-  translationActions,
-  workspaceHistory,
-  libraryDrop,
-}: AppSessionViewModel): AppSessionViewProps["workspaceProps"] {
+export function createWorkspaceProps(
+  model: AppSessionViewModel,
+): AppSessionViewProps["workspaceProps"] {
+  const {
+    blockEditingActions, commandRegistry, core, derivedState, inpaintingBridge,
+    libraryActions, pageNavigationHandlers, pointerHandlers, settingsDialog,
+    uiState, translationActions, workspaceHistory, libraryDrop,
+  } = model;
   return {
     ...createWorkspaceViewProps(uiState),
+    ...createWorkspacePageNavigationProps(core, derivedState, pageNavigationHandlers),
     letteringRetouch: createLetteringRetouch(
       derivedState.selectedPageEditLocked || workspaceHistory.busy,
       uiState,
@@ -29,8 +29,7 @@ export function createWorkspaceProps({
     ),
     commandLabels: commandRegistry.labels,
     onToggleRegionTranslation: commandRegistry.byId["translate-region"].run,
-    wheelZoomSensitivityPercent:
-      settingsDialog.settings?.ui?.wheelZoomSensitivityPercent ?? 1,
+    ...createWorkspaceWheelZoomProps(settingsDialog),
     interactionPreviewStore: pointerHandlers.interactionPreviewStore,
     imageRef: core.imageRef,
     brushColor: uiState.inpaintingPaintColor,
@@ -137,6 +136,50 @@ function createWorkspaceInteractionProps({
     onUndoBubbleLayoutPoint: pointerHandlers.undoBubbleLayoutPoint,
     onToggleStageToolbarHidden: () =>
       uiState.setStageToolbarHidden((hidden) => !hidden),
+  };
+}
+
+function createWorkspaceWheelZoomProps(
+  settingsDialog: AppSessionViewModel["settingsDialog"],
+) {
+  return {
+    wheelZoomSensitivityPercent:
+      settingsDialog.settings?.ui?.wheelZoomSensitivityPercent ??
+      DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT,
+    onChangeWheelZoomSensitivityPercent: (
+      value: WheelZoomSensitivityPercent,
+    ) => {
+      const settings = settingsDialog.settings;
+      if (settings) {
+        void settingsDialog.saveSettingsQuietly?.({
+          ...settings,
+          ui: { ...settings.ui, wheelZoomSensitivityPercent: value },
+        });
+      }
+    },
+  };
+}
+
+function createWorkspacePageNavigationProps(
+  core: AppSessionViewModel["core"],
+  derivedState: AppSessionViewModel["derivedState"],
+  pageNavigationHandlers: AppSessionViewModel["pageNavigationHandlers"],
+) {
+  const pageIds = core.currentChapter?.pages.map((page) => page.id) ?? [];
+  const selectedPageId = derivedState.selectedPage?.id ?? null;
+  return {
+    canSelectPreviousPage: Boolean(
+      resolveAdjacentPageId(pageIds, selectedPageId, "previous"),
+    ),
+    canSelectNextPage: Boolean(
+      resolveAdjacentPageId(pageIds, selectedPageId, "next"),
+    ),
+    onSelectPreviousPage: () => {
+      pageNavigationHandlers.selectAdjacentPageForReading("previous");
+    },
+    onSelectNextPage: () => {
+      pageNavigationHandlers.selectAdjacentPageForReading("next");
+    },
   };
 }
 

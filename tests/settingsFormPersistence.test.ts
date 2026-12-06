@@ -289,12 +289,12 @@ describe("UI locale settings form", () => {
       ...initialSettings.ui,
       inpaintingGuideHidden: true,
       blockModeDefault: "keep",
-      wheelZoomSensitivityPercent: 3,
+      wheelZoomSensitivityPercent: 20,
     };
     const values = {
       ...createSettingsFormValues(initialSettings),
       uiLocale: "en" as const,
-      wheelZoomSensitivityPercent: 10,
+      wheelZoomSensitivityPercent: 30,
     };
     const result = buildSettingsFromDraft({
       draft: resolveSettingsDraft(values),
@@ -308,7 +308,7 @@ describe("UI locale settings form", () => {
       locale: "en",
       inpaintingGuideHidden: true,
       blockModeDefault: "keep",
-      wheelZoomSensitivityPercent: 10,
+      wheelZoomSensitivityPercent: 30,
     });
   });
 

@@ -611,6 +611,16 @@
   overflow: hidden;
 }
 
+[data-middle-panning="true"],
+[data-middle-panning="true"] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+[data-middle-panning="true"] .retouch-cursor {
+  visibility: hidden !important;
+}
+
 .workspace-view-dock {
   position: relative;
   width: 42px;

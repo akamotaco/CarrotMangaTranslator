@@ -229,7 +229,8 @@ export type UiSettings = {
 };
 
 export const MIN_WHEEL_ZOOM_SENSITIVITY_PERCENT = 1;
-export const MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT = 10;
+export const MAX_WHEEL_ZOOM_SENSITIVITY_PERCENT = 50;
+export const DEFAULT_WHEEL_ZOOM_SENSITIVITY_PERCENT = 20;
 export type WheelZoomSensitivityPercent = number;
 
 type InpaintingSettings = {
